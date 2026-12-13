@@ -32,7 +32,7 @@ export default function Home() {
   const paymentBrands = [
     {
       name: 'Visa',
-      role: 'Émission carte',
+      // role: 'Émission carte',
       src: '/brands/visa.svg',
       width: 82,
       height: 28,
@@ -40,7 +40,7 @@ export default function Home() {
     },
     {
       name: 'Mastercard',
-      role: 'Émission carte',
+      // role: 'Émission carte',
       src: '/brands/mastercard.svg',
       width: 70,
       height: 28,
@@ -48,7 +48,7 @@ export default function Home() {
     },
     {
       name: 'MTN MoMo',
-      role: 'Livraison Bénin',
+      // role: 'Livraison Bénin',
       src: '/brands/mtn-momo.svg',
       width: 36,
       height: 36,
@@ -57,7 +57,7 @@ export default function Home() {
     },
     {
       name: 'Moov Money',
-      role: 'Livraison Bénin',
+      // role: 'Livraison Bénin',
       src: '/brands/moov-africa.png',
       width: 104,
       height: 36,
@@ -66,7 +66,7 @@ export default function Home() {
     },
     {
       name: 'FedaPay',
-      role: 'Compensation',
+      // role: 'Compensation',
       src: '/brands/fedapay.svg',
       width: 108,
       height: 24,
@@ -267,7 +267,7 @@ export default function Home() {
                     />
                   </div>
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-2">
-                    {brand.role}
+                    {/* {brand.role} */}
                   </span>
                 </div>
               ))}

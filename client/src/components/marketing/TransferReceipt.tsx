@@ -44,7 +44,7 @@ export function TransferReceipt() {
         </div>
 
         {/* Corps papier du reçu */}
-        <div className="relative overflow-hidden rounded-b-2xl bg-[#f3f0e7] px-7 pb-8 pt-6 text-[#171813] shadow-[0_28px_70px_-20px_rgba(0,0,0,0.68)]">
+        <div className="relative overflow-hidden rounded-b-2xl border border-[#e2ded3] border-t-0 bg-[#f3f0e7] px-7 pb-8 pt-6 text-[#171813] shadow-[0_24px_60px_-20px_rgba(17,17,17,0.16)]">
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.035]"
             style={{
@@ -199,7 +199,7 @@ export function TransferReceipt() {
           duration: prefersReducedMotion ? 0 : 0.6,
           ease: EASE_EDITORIAL,
         }}
-        className="absolute bottom-0 right-0 z-10 w-[248px] rounded-2xl border border-white/10 bg-[#101216] p-3.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.8)] md:-right-8"
+        className="absolute bottom-0 right-0 z-10 w-[248px] rounded-2xl border border-black/15 bg-[#101216] p-3.5 shadow-[0_20px_44px_-12px_rgba(17,17,17,0.28)] md:-right-8"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#ffcb05] p-1.5">
@@ -213,11 +213,11 @@ export function TransferReceipt() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold text-foreground">MTN MoMo</p>
-              <p className="font-mono text-[10px] text-muted-2">À l’instant</p>
+              <p className="text-[11px] font-semibold text-white">MTN MoMo</p>
+              <p className="font-mono text-[10px] text-zinc-400">À l’instant</p>
             </div>
-            <p className="mt-1 text-[11px] leading-snug text-muted">
-              Crédit reçu : <span className="font-semibold text-foreground">31 850 FCFA</span>
+            <p className="mt-1 text-[11px] leading-snug text-zinc-300">
+              Crédit reçu : <span className="font-semibold text-white">31 850 FCFA</span>
             </p>
           </div>
         </div>

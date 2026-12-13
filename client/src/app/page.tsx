@@ -53,7 +53,7 @@ export default function Home() {
       width: 36,
       height: 36,
       className: 'h-full w-full',
-      badgeClassName: 'h-9 w-9 rounded-xl bg-[#ffcb05] p-1.5',
+      badgeClassName: 'h-11 w-11 rounded-xl bg-[#ffcb05] p-1.5',
     },
     {
       name: 'Moov Money',
@@ -62,7 +62,7 @@ export default function Home() {
       width: 104,
       height: 36,
       className: 'h-6 w-auto',
-      badgeClassName: 'h-9 rounded-xl bg-[#111111] px-3 py-1.5',
+      badgeClassName: 'h-10 rounded-xl bg-[#111111] px-3 py-1.5',
     },
     {
       name: 'FedaPay',

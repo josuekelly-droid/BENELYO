@@ -2,29 +2,62 @@
 
 import Image from 'next/image';
 import { motion, useReducedMotion } from 'framer-motion';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
+// Montant fictif utilisé pour le mockup marketing (constante d'exemple)
+const EXAMPLE_AMOUNT_EUR = 50;
+
 export function TransferReceipt() {
   const prefersReducedMotion = useReducedMotion();
+  const settings = usePublicSettings();
+
+  // ✅ Valeurs dynamiques — cohérentes avec le simulateur et le header
+  const rate = settings?.exchangeRate ?? 650;
+  const commissionRate = settings?.commissionRate ?? 0.02;
+  const commissionPercent = Math.round(commissionRate * 100);
+
+  const feeEur = EXAMPLE_AMOUNT_EUR * commissionRate;
+  const netEur = EXAMPLE_AMOUNT_EUR - feeEur;
+  const receivedXof = Math.round(netEur * rate);
+
+  const fmtEur = (n: number) =>
+    n.toLocaleString('fr-FR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
 
   return (
-    <div className="relative mx-auto w-full max-w-[400px] pb-6 pt-4">
+    <div
+      role="img"
+      aria-label={`Exemple de reçu de transfert : ${EXAMPLE_AMOUNT_EUR} € envoyés depuis la France, ${fmtXof(receivedXof)} XOF reçus au Bénin via MTN MoMo`}
+      className="relative mx-auto w-full max-w-[400px] pb-6 pt-4"
+    >
       <motion.div
-        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20, rotateX: -5 }}
+        initial={
+          prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 0, y: 20, rotateX: -5 }
+        }
         animate={{ opacity: 1, y: 0, rotateX: 0 }}
-        transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: EASE_EDITORIAL }}
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.7,
+          ease: EASE_EDITORIAL,
+        }}
         className="relative"
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* Ticker corridor — au-dessus du reçu */}
         <div className="mb-3 hidden items-center justify-between px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2 md:flex">
-          <span>Paris · origine</span>
+          <span>France · origine</span>
           <span className="flex items-center gap-2 text-accent">
             <span className="h-px w-8 bg-accent/50" />
-            650 XOF/€
+            {fmtXof(rate)} XOF/€
             <span className="h-px w-8 bg-accent/50" />
           </span>
-          <span>Cotonou · arrivée</span>
+          <span>Bénin · arrivée</span>
         </div>
 
         {/* En-tête dentelé du bordereau */}
@@ -45,6 +78,7 @@ export function TransferReceipt() {
 
         {/* Corps papier du reçu */}
         <div className="relative overflow-hidden rounded-b-2xl border border-[#e2ded3] border-t-0 bg-[#f3f0e7] px-7 pb-8 pt-6 text-[#171813] shadow-[0_24px_60px_-20px_rgba(17,17,17,0.16)]">
+          {/* Texture papier — grain subtil */}
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.035]"
             style={{
@@ -54,6 +88,7 @@ export function TransferReceipt() {
             }}
           />
 
+          {/* Header logo + référence */}
           <div className="relative flex items-start justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#171813]">
@@ -71,15 +106,18 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
+          {/* Montant principal + badge Livré */}
           <div className="relative flex items-end justify-between">
             <div>
               <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6d6c65]">
                 Montant débité
               </p>
-              <p className="font-mono text-[32px] font-black leading-none tracking-[-0.04em]">
-                50,00 €
+              <p className="font-mono text-[32px] font-black leading-none tracking-[-0.04em] tabular-nums">
+                {fmtEur(EXAMPLE_AMOUNT_EUR)} €
               </p>
             </div>
+            {/* Vert "Livré" volontairement plus sombre que --color-success
+                pour contraster sur le papier crème #f3f0e7 */}
             <div className="mb-0.5 flex items-center gap-1.5 rounded-full border border-[#17834f]/30 bg-[#17834f]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#17643e]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#17834f]" />
               Livré
@@ -88,26 +126,36 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
+          {/* Détail frais / conversion / taux — dynamique */}
           <div className="relative space-y-2.5 font-mono text-[11px]">
             <div className="flex items-baseline gap-2">
-              <span className="text-[#6d6c65]">Frais BENELYO · 2 %</span>
+              <span className="text-[#6d6c65]">
+                Frais BENELYO · {commissionPercent} %
+              </span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
-              <span className="font-semibold">1,00 €</span>
+              <span className="font-semibold tabular-nums">
+                {fmtEur(feeEur)} €
+              </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">Montant converti</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
-              <span className="font-semibold">49,00 €</span>
+              <span className="font-semibold tabular-nums">
+                {fmtEur(netEur)} €
+              </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">Taux appliqué</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
-              <span className="font-semibold">650 XOF/€</span>
+              <span className="font-semibold tabular-nums">
+                {fmtXof(rate)} XOF/€
+              </span>
             </div>
           </div>
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
+          {/* Bénéficiaire + montant reçu */}
           <div className="relative grid grid-cols-[1fr_auto] items-end gap-4">
             <div className="font-mono text-[10px] leading-[1.8] text-[#6d6c65]">
               <div className="flex gap-3">
@@ -116,7 +164,7 @@ export function TransferReceipt() {
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Numéro</span>
-                <span className="text-[#171813]">+229 ·· 45 67</span>
+                <span className="text-[#171813]">+229 01 66 12 45 67</span>
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Opérateur</span>
@@ -127,8 +175,8 @@ export function TransferReceipt() {
               <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6d6c65]">
                 Reçu
               </p>
-              <p className="font-mono text-[26px] font-black leading-none tracking-[-0.04em]">
-                31 850
+              <p className="font-mono text-[26px] font-black leading-none tracking-[-0.04em] tabular-nums">
+                {fmtXof(receivedXof)}
               </p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6d6c65]">
                 XOF
@@ -138,6 +186,7 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
+          {/* Footer carte bancaire */}
           <div className="relative flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[#6d6c65]">
             <div className="flex items-center gap-2">
               <Image
@@ -153,9 +202,11 @@ export function TransferReceipt() {
           </div>
         </div>
 
-        {/* Annotation manuscrite */}
+        {/* Annotation manuscrite — "taux verrouillé" */}
         <motion.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }}
+          initial={
+            prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }
+          }
           animate={{ opacity: 1, x: 0, y: 0 }}
           transition={{
             delay: prefersReducedMotion ? 0 : 0.55,
@@ -190,16 +241,20 @@ export function TransferReceipt() {
         </motion.div>
       </motion.div>
 
-      {/* Notification Mobile Money */}
+      {/* Notification MTN flottante — style notification téléphone */}
       <motion.div
-        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20, y: 16, scale: 0.96 }}
+        initial={
+          prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 0, x: 20, y: 16, scale: 0.96 }
+        }
         animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
         transition={{
           delay: prefersReducedMotion ? 0 : 0.75,
           duration: prefersReducedMotion ? 0 : 0.6,
           ease: EASE_EDITORIAL,
         }}
-        className="absolute bottom-0 right-0 z-10 w-[248px] rounded-2xl border border-black/15 bg-[#101216] p-3.5 shadow-[0_20px_44px_-12px_rgba(17,17,17,0.28)] md:-right-8"
+        className="absolute bottom-0 right-0 z-10 w-[240px] rounded-2xl border border-black/15 bg-[#101216] p-3.5 shadow-[0_20px_44px_-12px_rgba(17,17,17,0.28)] md:-right-8"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[#ffcb05] p-1.5">
@@ -214,10 +269,13 @@ export function TransferReceipt() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold text-white">MTN MoMo</p>
-              <p className="font-mono text-[10px] text-zinc-400">À l’instant</p>
+              <p className="font-mono text-[10px] text-zinc-400">À l&apos;instant</p>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-zinc-300">
-              Crédit reçu : <span className="font-semibold text-white">31 850 FCFA</span>
+              Crédit reçu :{' '}
+              <span className="font-semibold tabular-nums text-white">
+                {fmtXof(receivedXof)} FCFA
+              </span>
             </p>
           </div>
         </div>

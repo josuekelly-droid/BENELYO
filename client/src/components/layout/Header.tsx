@@ -23,20 +23,19 @@ export function Header() {
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="container mx-auto flex h-16 max-w-screen-2xl items-center justify-between px-6">
-        {/* Logo texte, sans badge */}
-        <Link href="/" className="group flex items-center gap-1">
-          <span className="text-[15px] font-bold tracking-[-0.04em] text-foreground">
+      <div className="container mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between px-6">
+        <Link href="/" className="group flex items-center gap-2">
+          <span className="text-[14px] font-bold tracking-[0.08em] text-foreground">
             BENELYO
           </span>
-          <span className="h-1 w-1 rounded-full bg-accent transition-transform group-hover:scale-150" />
+          <span className="h-2 w-2 border border-accent bg-accent/20 transition-transform group-hover:rotate-45" />
         </Link>
 
-        {/* Ticker live discret au centre */}
-        <div className="hidden lg:flex items-center gap-2 font-mono text-[11px] text-muted-2">
-          <span className="h-1 w-1 rounded-full bg-success animate-pulse" />
-          <span className="uppercase tracking-widest">EUR/XOF</span>
-          <span className="text-foreground font-semibold">650,00</span>
+        <div className="hidden items-center gap-3 border-x border-border px-5 py-2 lg:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_12px_rgba(16,185,129,0.7)]" />
+          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted-2">Corridor</span>
+          <span className="font-mono text-[10px] text-foreground">PARIS → COTONOU</span>
+          <span className="font-mono text-[10px] font-bold text-accent">650 XOF/€</span>
         </div>
 
         <nav className="hidden md:flex items-center gap-8 text-[13px]">

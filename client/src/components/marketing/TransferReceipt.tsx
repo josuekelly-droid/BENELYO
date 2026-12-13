@@ -15,6 +15,15 @@ export function TransferReceipt() {
         className="relative"
         style={{ transformStyle: 'preserve-3d' }}
       >
+        <div className="absolute -top-8 left-0 right-0 hidden items-center justify-between font-mono text-[8px] uppercase tracking-[0.16em] text-muted-2 md:flex">
+          <span>Paris · origine</span>
+          <span className="flex items-center gap-2">
+            <span className="h-px w-10 bg-accent/60" />
+            650
+            <span className="h-px w-10 bg-accent/60" />
+          </span>
+          <span>Cotonou · arrivée</span>
+        </div>
         <div className="relative">
           <div className="h-2 rounded-t-[4px] bg-[#171813]" />
           <svg

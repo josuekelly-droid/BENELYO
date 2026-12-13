@@ -1,12 +1,14 @@
 // Envoi d'emails via l'API HTTP de Brevo (port 443)
-// Contourne le blocage SMTP de Railway sur les plans non-Pro
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 const BREVO_API_KEY = process.env.BREVO_API_KEY;
 
-// L'expéditeur doit être une adresse vérifiée dans Brevo
-// (peut être ton Gmail — pas besoin d'un domaine custom)
-const SENDER_EMAIL = process.env.EMAIL_FROM || 'ton.email@gmail.com';
+// ✅ On nettoie EMAIL_FROM pour gérer les deux formats :
+// - "contact@vortexa.monster"
+// - "BENELYO <contact@vortexa.monster>"
+const rawFrom = process.env.EMAIL_FROM || 'contact@vortexa.monster';
+const emailMatch = rawFrom.match(/<(.+)>/);
+const SENDER_EMAIL = emailMatch ? emailMatch[1].trim() : rawFrom.trim();
 const SENDER_NAME = 'BENELYO';
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
@@ -15,7 +17,7 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 if (!BREVO_API_KEY) {
   console.error('[EMAIL] ⚠️ BREVO_API_KEY manquante. Les emails ne partiront pas.');
 } else {
-  console.log('[EMAIL] Brevo API configurée ✅');
+  console.log(`[EMAIL] Brevo API configurée ✅ (sender: ${SENDER_EMAIL})`);
 }
 
 // --- Fonction d'envoi générique via Brevo ---

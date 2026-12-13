@@ -3,31 +3,83 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { rateLimit } from 'express-rate-limit';
 import { connectRedis } from './lib/redis';
 import { errorHandler } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
 import beneficiaryRoutes from './routes/beneficiary.routes';
 import transactionRoutes from './routes/transaction.routes';
+import webhookRoutes from './routes/webhook.routes';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// --- Sécurité HTTP headers ---
 app.use(helmet());
-app.use(cors({ origin: 'http://localhost:3000', credentials: true }));
-app.use(express.json());
+
+// --- ⚠️ CRITIQUE : capture le rawBody pour vérifier la signature HMAC des webhooks ---
+app.use(
+  express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
+
+// --- CORS dynamique (local + prod) ---
+const allowedOrigins = [
+  'http://localhost:3000',
+  process.env.FRONTEND_URL,
+].filter(Boolean) as string[];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Autorise les requêtes sans origin (Postman, curl, webhooks serveur-à-serveur)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error(`Origin not allowed by CORS: ${origin}`));
+    },
+    credentials: true,
+  })
+);
+
 app.use(cookieParser());
 
+// --- Rate limiting global (protège l'API publique) ---
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 min
+  max: 100,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Trop de requêtes, réessayez plus tard.' },
+});
+app.use('/api/', globalLimiter);
+
+// --- Health check ---
 app.get('/api/health', (_req, res) => res.json({ status: 'OK' }));
 
+// --- Routes ---
 app.use('/api/auth', authRoutes);
 app.use('/api/beneficiaries', beneficiaryRoutes);
 app.use('/api/transactions', transactionRoutes);
+app.use('/api/webhooks', webhookRoutes);
 
+// --- Gestion d'erreurs globale (TOUJOURS en dernier) ---
 app.use(errorHandler);
 
+// --- Démarrage ---
 const start = async () => {
   await connectRedis();
-  app.listen(PORT, () => console.log(`[SERVER] Running on http://localhost:${PORT}`));
+
+  // ⚠️ Charge les queues + workers BullMQ (payout)
+  await import('./lib/queues');
+
+  app.listen(PORT, () => {
+    console.log(`[SERVER] Running on http://localhost:${PORT}`);
+    console.log(`[SERVER] ENV: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`[SERVER] CORS allowed: ${allowedOrigins.join(', ')}`);
+  });
 };
 
 start();

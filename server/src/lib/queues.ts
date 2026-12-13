@@ -1,20 +1,28 @@
 import { Queue, Worker, Job } from 'bullmq';
+import IORedis from 'ioredis';
 import { prisma } from './prisma';
 import { OPERATOR_TO_FEDAPAY_MODE } from './fedapay';
 
-// Connexion BullMQ (Upstash-compatible)
-const connection: any = {};
+// Connexion ioredis (obligatoire pour BullMQ)
+const redisUrl = process.env.REDIS_URL;
 
-if (process.env.REDIS_URL) {
-  const url = new URL(process.env.REDIS_URL);
-  connection.host = url.hostname;
-  connection.port = Number(url.port) || 6379;
-  if (url.password) connection.password = decodeURIComponent(url.password);
-  if (url.protocol === 'rediss:') connection.tls = {};
-} else {
-  connection.host = process.env.REDIS_HOST || '127.0.0.1';
-  connection.port = Number(process.env.REDIS_PORT) || 6379;
+if (!redisUrl) {
+  throw new Error('REDIS_URL manquante dans .env');
 }
+
+// ioredis gère le rediss:// + TLS automatiquement
+const connection = new IORedis(redisUrl, {
+  maxRetriesPerRequest: null, // requis par BullMQ
+  enableReadyCheck: false,
+});
+
+connection.on('error', (err) => {
+  console.error('[Ioredis] Erreur:', err.message);
+});
+
+connection.on('ready', () => {
+  console.log('[Ioredis] Connecté ✅');
+});
 
 export const payoutQueue = new Queue('payout-queue', { connection });
 

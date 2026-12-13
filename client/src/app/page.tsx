@@ -300,7 +300,7 @@ export default function Home() {
                     className="w-full bg-transparent font-mono text-[24px] font-bold tracking-tight text-foreground outline-none"
                   />
                   <span className="ml-3 rounded-lg bg-surface-1 px-2.5 py-1 font-mono text-[12px] font-semibold text-foreground">
-                    EUR €
+                    EUR
                   </span>
                 </div>
 
@@ -362,7 +362,7 @@ export default function Home() {
 
                 <Link href="/register" className="block">
                   <Button size="lg" className="w-full rounded-xl">
-                    Envoyer {formatEur(validAmount)} € vers {operator}
+                    Virer {formatEur(validAmount)} € vers {operator}
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>

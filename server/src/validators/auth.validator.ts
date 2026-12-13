@@ -7,19 +7,16 @@ const passwordSchema = z
   .regex(/[a-z]/, 'Doit contenir une minuscule')
   .regex(/[0-9]/, 'Doit contenir un chiffre');
 
-const antibotSchema = z.object({
-  honeypot: z.string().optional(),
-  mathA: z.number(),
-  mathB: z.number(),
-  mathAnswer: z.number(),
-  formOpenedAt: z.number(),
-});
-
-export const registerSchema = antibotSchema.extend({
-  firstName: z.string().min(2).max(50),
-  lastName: z.string().min(2).max(50),
+// ✅ Plus d'antibotSchema — c'est le rôle du middleware verifyAntiBot
+export const registerSchema = z.object({
+  firstName: z.string().min(2, 'Prénom trop court').max(50),
+  lastName: z.string().min(2, 'Nom trop court').max(50),
   email: z.string().email('Email invalide'),
-  phone: z.string().regex(/^\+?[0-9]{8,15}$/, 'Numéro invalide'),
+  // ✅ Accepte "+33 6 12 34 56 78", "+33612345678", "+33-6-12-34-56-78"
+  phone: z
+    .string()
+    .transform((v) => v.replace(/[\s\-\(\)\.]/g, ''))
+    .pipe(z.string().regex(/^\+?[0-9]{8,15}$/, 'Numéro de téléphone invalide')),
   password: passwordSchema,
   acceptTerms: z.literal(true, {
     message: 'Vous devez accepter les conditions',

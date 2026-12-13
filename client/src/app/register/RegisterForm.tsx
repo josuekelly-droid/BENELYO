@@ -44,7 +44,7 @@ export function RegisterForm() {
   const pwd = useMemo(() => evaluatePassword(form.password), [form.password]);
   const onAntibotChange = useCallback((v: AntiBotValues) => setAntibot(v), []);
 
-  // ✅ Valeurs dynamiques depuis la DB (fallback en cas de panne API)
+  // ✅ Valeurs dynamiques depuis la DB
   const rate = settings?.exchangeRate ?? 650;
   const commissionRate = settings?.commissionRate ?? 0.02;
   const commissionPercent = Math.round(commissionRate * 100);
@@ -70,11 +70,28 @@ export function RegisterForm() {
 
     setLoading(true);
     try {
-      await api.post('/auth/register', { ...form, ...antibot });
+      await api.post('/auth/register', {
+        ...form,
+        // ✅ Normalise le téléphone : retire espaces, tirets, points, parenthèses
+        phone: form.phone.replace(/[\s\-\(\)\.]/g, ''),
+        ...antibot,
+      });
       setSuccess(true);
       setTimeout(() => router.push('/login'), 4000);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Erreur lors de la création.');
+      // ✅ Affiche les détails Zod si le backend les renvoie
+      const details = err.response?.data?.errors;
+      if (Array.isArray(details) && details.length > 0) {
+        setError(
+          details
+            .map((d: any) => `${d.field} : ${d.message}`)
+            .join(' · ')
+        );
+      } else {
+        setError(
+          err.response?.data?.message || 'Erreur lors de la création.'
+        );
+      }
     } finally {
       setLoading(false);
     }

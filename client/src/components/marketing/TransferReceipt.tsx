@@ -164,7 +164,7 @@ export function TransferReceipt() {
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Numéro</span>
-                <span className="text-[#171813]">+229 01 66 12 45 67</span>
+                <span className="text-[#171813]">+229 66 12 45 67</span>
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Opérateur</span>

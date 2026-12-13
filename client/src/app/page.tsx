@@ -53,7 +53,7 @@ export default function Home() {
       duration: '~20 secondes',
     },
     {
-      stage: 'Compensation · FedaPay',
+      stage: 'Compensation',
       title: 'Règlement sécurisé par carte',
       desc: 'Validez par Visa ou Mastercard avec authentification forte. Le taux est verrouillé à cet instant.',
       duration: '~45 secondes',
@@ -131,7 +131,7 @@ export default function Home() {
               >
                 {[
                   { label: 'Frais fixes', value: '2', unit: '%' },
-                  { label: 'Taux verrouillé', value: '650', unit: 'XOF/€' },
+                  { label: 'Taux', value: '650', unit: 'XOF/€' },
                   { label: 'Délai moyen', value: '45', unit: 'sec' },
                 ].map((stat, index) => (
                   <div

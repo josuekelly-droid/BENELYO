@@ -1,22 +1,62 @@
-import nodemailer from 'nodemailer';
+// Envoi d'emails via l'API HTTP de Brevo (port 443)
+// Contourne le blocage SMTP de Railway sur les plans non-Pro
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+const BREVO_API_KEY = process.env.BREVO_API_KEY;
 
-const FROM = process.env.EMAIL_FROM || process.env.GMAIL_USER;
+// L'expéditeur doit être une adresse vérifiée dans Brevo
+// (peut être ton Gmail — pas besoin d'un domaine custom)
+const SENDER_EMAIL = process.env.EMAIL_FROM || 'ton.email@gmail.com';
+const SENDER_NAME = 'BENELYO';
+
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
-// Vérifie la connexion au démarrage (log seulement, non bloquant)
-transporter.verify().then(
-  () => console.log('[EMAIL] Gmail SMTP prêt ✅'),
-  (err) => console.error('[EMAIL] Gmail SMTP erreur:', err.message)
-);
+// Vérification au démarrage
+if (!BREVO_API_KEY) {
+  console.error('[EMAIL] ⚠️ BREVO_API_KEY manquante. Les emails ne partiront pas.');
+} else {
+  console.log('[EMAIL] Brevo API configurée ✅');
+}
 
+// --- Fonction d'envoi générique via Brevo ---
+async function sendViaBrevo(
+  to: string,
+  subject: string,
+  htmlContent: string
+): Promise<void> {
+  if (!BREVO_API_KEY) {
+    throw new Error('BREVO_API_KEY non configurée');
+  }
+
+  const response = await fetch(BREVO_API_URL, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'api-key': BREVO_API_KEY,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: SENDER_NAME, email: SENDER_EMAIL },
+      to: [{ email: to }],
+      subject,
+      htmlContent,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    console.error(
+      `[EMAIL] Erreur Brevo (${response.status}):`,
+      errorBody
+    );
+    throw new Error(`Brevo API ${response.status}: ${errorBody}`);
+  }
+
+  const result = (await response.json()) as { messageId?: string };
+  console.log(`[EMAIL] ✅ Envoyé à ${to} — id: ${result.messageId || 'n/a'}`);
+}
+
+// --- Templates HTML (inchangés) ---
 const BASE_HTML = (content: string) => `
 <!DOCTYPE html>
 <html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#ffffff;color:#111111;padding:40px 20px;max-width:560px;margin:0 auto;">
@@ -37,17 +77,17 @@ const BUTTON_HTML = (href: string, label: string) => `
 </a>
 `;
 
+// --- Emails ---
 export const sendVerificationEmail = async (
   to: string,
   firstName: string,
   token: string
 ) => {
   const url = `${FRONTEND_URL}/verify-email/${token}`;
-  await transporter.sendMail({
-    from: FROM,
+  await sendViaBrevo(
     to,
-    subject: 'Vérifiez votre compte BENELYO',
-    html: BASE_HTML(`
+    'Vérifiez votre compte BENELYO',
+    BASE_HTML(`
       <h1 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 16px;">Bonjour ${firstName},</h1>
       <p style="color:#52525b;line-height:1.6;margin:0 0 8px;">
         Merci d'avoir créé votre compte BENELYO. Cliquez sur le bouton ci-dessous pour vérifier votre adresse email et activer votre compte.
@@ -56,8 +96,8 @@ export const sendVerificationEmail = async (
       <p style="color:#71717a;font-size:13px;line-height:1.6;margin:16px 0 0;">
         Ce lien expire dans 24 heures. Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.
       </p>
-    `),
-  });
+    `)
+  );
 };
 
 export const sendPasswordResetEmail = async (
@@ -66,11 +106,10 @@ export const sendPasswordResetEmail = async (
   token: string
 ) => {
   const url = `${FRONTEND_URL}/reset-password/${token}`;
-  await transporter.sendMail({
-    from: FROM,
+  await sendViaBrevo(
     to,
-    subject: 'Réinitialisation de votre mot de passe BENELYO',
-    html: BASE_HTML(`
+    'Réinitialisation de votre mot de passe BENELYO',
+    BASE_HTML(`
       <h1 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 16px;">Bonjour ${firstName},</h1>
       <p style="color:#52525b;line-height:1.6;margin:0 0 8px;">
         Vous avez demandé à réinitialiser votre mot de passe BENELYO. Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.
@@ -79,6 +118,6 @@ export const sendPasswordResetEmail = async (
       <p style="color:#71717a;font-size:13px;line-height:1.6;margin:16px 0 0;">
         Ce lien expire dans 1 heure. Si vous n'avez pas demandé cette réinitialisation, ignorez cet email — votre mot de passe reste inchangé.
       </p>
-    `),
-  });
+    `)
+  );
 };

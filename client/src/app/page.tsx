@@ -36,7 +36,7 @@ export default function Home() {
       src: '/brands/visa.svg',
       width: 82,
       height: 28,
-      className: 'h-5 w-auto brightness-0',
+      className: 'h-12 w-auto brightness-0',
     },
     {
       name: 'Mastercard',

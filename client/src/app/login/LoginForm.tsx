@@ -8,6 +8,7 @@ import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { PasswordInput } from '@/components/auth/PasswordInput';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -15,6 +16,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
+  const settings = usePublicSettings();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +25,18 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
 
   const redirectTo = searchParams.get('from') || '/';
+
+  // ✅ Valeurs dynamiques depuis la DB (fallback en cas de panne API)
+  const rate = settings?.exchangeRate ?? 650;
+  const commissionRate = settings?.commissionRate ?? 0.02;
+  const commissionPercent = Math.round(commissionRate * 100);
+
+  const exampleAmount = 50;
+  const exampleReceived = Math.round(
+    exampleAmount * (1 - commissionRate) * rate
+  );
+
+  const fmt = (n: number) => n.toLocaleString('fr-FR');
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +68,9 @@ export function LoginForm() {
 
           <div className="mx-auto flex w-full max-w-[400px] flex-1 items-center">
             <motion.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+              initial={
+                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }
+              }
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE }}
               className="w-full"
@@ -75,7 +91,10 @@ export function LoginForm() {
                 )}
 
                 <div>
-                  <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium">
+                  <label
+                    htmlFor="email"
+                    className="mb-1.5 block text-[13px] font-medium"
+                  >
                     Adresse email
                   </label>
                   <input
@@ -92,7 +111,10 @@ export function LoginForm() {
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="password" className="text-[13px] font-medium">
+                    <label
+                      htmlFor="password"
+                      className="text-[13px] font-medium"
+                    >
                       Mot de passe
                     </label>
                     <Link
@@ -177,9 +199,11 @@ export function LoginForm() {
               Reçu de transfert
             </p>
             <p className="text-[44px] font-semibold leading-[1.0] tracking-[-0.045em]">
-              50 € quittent Paris.
+              {exampleAmount} € quittent Paris.
               <br />
-              <span className="text-[#8b9aff]">31 850 XOF arrivent.</span>
+              <span className="text-[#8b9aff]">
+                {fmt(exampleReceived)} XOF arrivent.
+              </span>
             </p>
             <p className="mt-6 text-[14px] leading-relaxed text-zinc-400">
               Un corridor direct, un taux verrouillé, une réception instantanée
@@ -188,15 +212,25 @@ export function LoginForm() {
           </div>
           <div className="relative grid grid-cols-3 gap-4 border-t border-white/10 pt-6 text-[11px]">
             <div>
-              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">Taux</p>
-              <p className="mt-1 font-mono text-[15px] font-bold">650 XOF/€</p>
+              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">
+                Taux
+              </p>
+              <p className="mt-1 font-mono text-[15px] font-bold tabular-nums">
+                {fmt(rate)} XOF/€
+              </p>
             </div>
             <div>
-              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">Frais</p>
-              <p className="mt-1 font-mono text-[15px] font-bold">2 %</p>
+              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">
+                Frais
+              </p>
+              <p className="mt-1 font-mono text-[15px] font-bold tabular-nums">
+                {commissionPercent} %
+              </p>
             </div>
             <div>
-              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">Délai</p>
+              <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">
+                Délai
+              </p>
               <p className="mt-1 font-mono text-[15px] font-bold">~45 s</p>
             </div>
           </div>

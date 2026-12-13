@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { AntiBotFields, AntiBotValues } from '@/components/auth/AntiBotFields';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -25,6 +26,7 @@ const evaluatePassword = (pwd: string) => {
 export function RegisterForm() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
+  const settings = usePublicSettings();
 
   const [form, setForm] = useState({
     firstName: '',
@@ -41,6 +43,13 @@ export function RegisterForm() {
 
   const pwd = useMemo(() => evaluatePassword(form.password), [form.password]);
   const onAntibotChange = useCallback((v: AntiBotValues) => setAntibot(v), []);
+
+  // ✅ Valeurs dynamiques depuis la DB (fallback en cas de panne API)
+  const rate = settings?.exchangeRate ?? 650;
+  const commissionRate = settings?.commissionRate ?? 0.02;
+  const commissionPercent = Math.round(commissionRate * 100);
+  const minAmount = settings?.minAmount ?? 50;
+  const fmt = (n: number) => n.toLocaleString('fr-FR');
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +130,8 @@ export function RegisterForm() {
               {[
                 'Un compte gratuit, sans frais de tenue',
                 "Réception Mobile Money en moins d'une minute",
-                'Taux fixe verrouillé à 650 XOF/€',
+                `Taux fixe verrouillé à ${fmt(rate)} XOF/€`,
+                `Frais fixes de ${commissionPercent} % · Minimum ${fmt(minAmount)} €`,
                 'Vérification KYC simplifiée',
               ].map((line) => (
                 <li key={line} className="flex gap-3">
@@ -145,14 +155,19 @@ export function RegisterForm() {
               BENELYO
               <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25" />
             </Link>
-            <Link href="/login" className="text-[13px] text-muted hover:text-foreground">
+            <Link
+              href="/login"
+              className="text-[13px] text-muted hover:text-foreground"
+            >
               Déjà un compte ?
             </Link>
           </div>
 
           <div className="mx-auto flex w-full max-w-[400px] flex-1 items-center py-8">
             <motion.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+              initial={
+                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }
+              }
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE }}
               className="w-full"
@@ -174,7 +189,10 @@ export function RegisterForm() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="firstName" className="mb-1.5 block text-[13px] font-medium">
+                    <label
+                      htmlFor="firstName"
+                      className="mb-1.5 block text-[13px] font-medium"
+                    >
                       Prénom
                     </label>
                     <input
@@ -183,12 +201,17 @@ export function RegisterForm() {
                       autoComplete="given-name"
                       required
                       value={form.firstName}
-                      onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, firstName: e.target.value })
+                      }
                       className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label htmlFor="lastName" className="mb-1.5 block text-[13px] font-medium">
+                    <label
+                      htmlFor="lastName"
+                      className="mb-1.5 block text-[13px] font-medium"
+                    >
                       Nom
                     </label>
                     <input
@@ -197,14 +220,19 @@ export function RegisterForm() {
                       autoComplete="family-name"
                       required
                       value={form.lastName}
-                      onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, lastName: e.target.value })
+                      }
                       className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none focus:border-accent"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium">
+                  <label
+                    htmlFor="email"
+                    className="mb-1.5 block text-[13px] font-medium"
+                  >
                     Email
                   </label>
                   <input
@@ -213,14 +241,19 @@ export function RegisterForm() {
                     autoComplete="email"
                     required
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, email: e.target.value })
+                    }
                     className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none focus:border-accent"
                     placeholder="vous@exemple.com"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="phone" className="mb-1.5 block text-[13px] font-medium">
+                  <label
+                    htmlFor="phone"
+                    className="mb-1.5 block text-[13px] font-medium"
+                  >
                     Téléphone
                   </label>
                   <input
@@ -229,14 +262,19 @@ export function RegisterForm() {
                     autoComplete="tel"
                     required
                     value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, phone: e.target.value })
+                    }
                     className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none focus:border-accent"
                     placeholder="+33 6 12 34 56 78"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium">
+                  <label
+                    htmlFor="password"
+                    className="mb-1.5 block text-[13px] font-medium"
+                  >
                     Mot de passe
                   </label>
                   <PasswordInput
@@ -244,7 +282,9 @@ export function RegisterForm() {
                     autoComplete="new-password"
                     required
                     value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, password: e.target.value })
+                    }
                     placeholder="••••••••"
                   />
                   {form.password && (
@@ -280,16 +320,24 @@ export function RegisterForm() {
                   <input
                     type="checkbox"
                     checked={form.acceptTerms}
-                    onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })}
+                    onChange={(e) =>
+                      setForm({ ...form, acceptTerms: e.target.checked })
+                    }
                     className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
                   />
                   <span>
                     J&apos;accepte les{' '}
-                    <Link href="/terms" className="text-accent hover:underline">
+                    <Link
+                      href="/terms"
+                      className="text-accent hover:underline"
+                    >
                       conditions d&apos;utilisation
                     </Link>{' '}
                     et la{' '}
-                    <Link href="/privacy" className="text-accent hover:underline">
+                    <Link
+                      href="/privacy"
+                      className="text-accent hover:underline"
+                    >
                       politique de confidentialité
                     </Link>
                     .

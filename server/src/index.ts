@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.routes';
 import beneficiaryRoutes from './routes/beneficiary.routes';
 import transactionRoutes from './routes/transaction.routes';
 import webhookRoutes from './routes/webhook.routes';
+import settingsRoutes from './routes/settings.routes';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -46,15 +47,17 @@ app.use(
 
 app.use(cookieParser());
 
-// --- Rate limiting global (protège l'API publique) ---
+// globalLimiter
 const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 min
-  max: 100,
+  windowMs: 15 * 60 * 1000,
+  max: 300, // augmenté pour tolérer les simulations
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: (req) => req.path.startsWith('/transactions/simulate'), // ✅ skip
   message: { success: false, message: 'Trop de requêtes, réessayez plus tard.' },
 });
 app.use('/api/', globalLimiter);
+
 
 // --- Health check ---
 app.get('/api/health', (_req, res) => res.json({ status: 'OK' }));
@@ -64,6 +67,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/beneficiaries', beneficiaryRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/webhooks', webhookRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // --- Gestion d'erreurs globale (TOUJOURS en dernier) ---
 app.use(errorHandler);

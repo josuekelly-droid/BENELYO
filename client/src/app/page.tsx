@@ -8,26 +8,25 @@ import { ArrowRight, CheckCircle2, ChevronDown, ShieldCheck, Wallet } from 'luci
 import { Button } from '@/components/ui/Button';
 import { TransferReceipt } from '@/components/marketing/TransferReceipt';
 import { Header } from '@/components/layout/Header';
+import { Simulator } from '@/components/marketing/Simulator';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
-const RATE_XOF = 650;
-const FEE_RATE = 0.02;
+const EXAMPLE_AMOUNT = 50; // montant utilisé pour le H1 narratif
 
 export default function Home() {
   const prefersReducedMotion = useReducedMotion();
-
-  const [amountInput, setAmountInput] = useState<string>('50');
-  const [operator, setOperator] = useState<'MTN MoMo' | 'Moov Money'>('MTN MoMo');
+  const settings = usePublicSettings();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const parsedAmount = Number.parseFloat(amountInput.replace(',', '.'));
-  const validAmount = Number.isFinite(parsedAmount) && parsedAmount >= 50 ? parsedAmount : 50;
-  const feeEur = validAmount * FEE_RATE;
-  const netEur = validAmount - feeEur;
-  const receivedXof = Math.round(netEur * RATE_XOF);
+  // Valeurs dynamiques (fallback affichage pendant chargement)
+  const rate = settings?.exchangeRate ?? 650;
+  const commissionRate = settings?.commissionRate ?? 0.02;
+  const commissionPercent = Math.round(commissionRate * 100);
+  const exampleReceived = Math.round(
+    EXAMPLE_AMOUNT * (1 - commissionRate) * rate
+  );
 
-  const formatEur = (val: number) =>
-    val.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const formatXof = (val: number) => val.toLocaleString('fr-FR');
 
   const paymentBrands = [
@@ -87,15 +86,15 @@ export default function Home() {
       icon: ShieldCheck,
       label: 'Paiement traçable',
       title: 'Chaque étape est horodatée',
-      desc: 'Votre opération est vérifiée, signée et liée à une référence unique, du débit carte jusqu’à la confirmation opérateur.',
+      desc: "Votre opération est vérifiée, signée et liée à une référence unique, du débit carte jusqu'à la confirmation opérateur.",
       proof: 'Visa · Mastercard · 3D Secure',
     },
     {
       icon: CheckCircle2,
       label: 'Taux verrouillé',
-      title: 'Montant exact garanti à l’arrivée',
-      desc: 'Le taux de change et les frais sont figés avant validation. Le montant affiché sur le bordereau est celui reçu au Bénin.',
-      proof: '650 XOF/€ · Frais 2 %',
+      title: "Montant exact garanti à l'arrivée",
+      desc: "Le taux de change et les frais sont figés avant validation. Le montant affiché sur le bordereau est celui reçu au Bénin.",
+      proof: `${formatXof(rate)} XOF/€ · Frais ${commissionPercent} %`,
     },
   ];
 
@@ -103,13 +102,13 @@ export default function Home() {
     {
       stage: 'Départ · Europe',
       title: 'Montant et bénéficiaire',
-      desc: 'Saisissez 50 € minimum, choisissez votre destinataire et son opérateur Mobile Money.',
+      desc: `Saisissez ${EXAMPLE_AMOUNT} € minimum, choisissez votre destinataire et son opérateur Mobile Money.`,
       duration: '~20 secondes',
     },
     {
       stage: 'Compensation',
       title: 'Règlement sécurisé par carte',
-      desc: 'Validez par Visa ou Mastercard avec authentification forte. Le taux est verrouillé à cet instant.',
+      desc: "Validez par Visa ou Mastercard avec authentification forte. Le taux est verrouillé à cet instant.",
       duration: '~45 secondes',
     },
     {
@@ -123,15 +122,15 @@ export default function Home() {
   const faqs = [
     {
       q: 'Quels opérateurs Mobile Money sont pris en charge au Bénin ?',
-      a: 'Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n’a besoin d’aucun compte bancaire.',
+      a: "Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n'a besoin d'aucun compte bancaire.",
     },
     {
       q: 'Comment sont calculés les frais et le taux de change ?',
-      a: 'Les frais fixes sont de 2 % sur le montant envoyé, avec un taux verrouillé à 650 XOF/€ affiché avant validation. Aucun frais caché à l’arrivée.',
+      a: `Les frais fixes sont de ${commissionPercent} % sur le montant envoyé, avec un taux verrouillé à ${formatXof(rate)} XOF/€ affiché avant validation. Aucun frais caché à l'arrivée.`,
     },
     {
       q: 'Quel est le montant minimum et le délai de réception ?',
-      a: 'Le minimum par transfert est de 50 €. Une fois le paiement par carte validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.',
+      a: `Le minimum par transfert est de ${EXAMPLE_AMOUNT} €. Une fois le paiement par carte validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.`,
     },
     {
       q: 'Quelles cartes bancaires sont acceptées ?',
@@ -142,7 +141,11 @@ export default function Home() {
   const fadeUp = (delay = 0) => ({
     initial: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: prefersReducedMotion ? 0 : 0.65, delay, ease: EASE_EDITORIAL },
+    transition: {
+      duration: prefersReducedMotion ? 0 : 0.65,
+      delay,
+      ease: EASE_EDITORIAL,
+    },
   });
 
   return (
@@ -155,20 +158,15 @@ export default function Home() {
         <section className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-12 lg:pb-28 lg:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14">
             <div>
-              {/* <motion.div
-                {...fadeUp(0)}
-                className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-border bg-surface-1 px-3.5 py-1.5"
-              >
-                <span className="h-2 w-2 rounded-full bg-accent" />
-              </motion.div> */}
-
               <motion.h1
                 {...fadeUp(0.08)}
                 className="max-w-[680px] text-[42px] font-semibold leading-[1.0] tracking-[-0.04em] md:text-[62px] lg:text-[74px]"
               >
-                <span className="block">50 € quittent</span>
+                <span className="block">{EXAMPLE_AMOUNT} € quittent</span>
                 <span className="block text-muted-2">Paris.</span>
-                <span className="block text-accent">31 850 XOF arrivent.</span>
+                <span className="block text-accent">
+                  {formatXof(exampleReceived)} XOF arrivent.
+                </span>
               </motion.h1>
 
               <motion.p
@@ -203,20 +201,24 @@ export default function Home() {
                 className="mt-10 grid max-w-[520px] grid-cols-3 rounded-2xl border border-border bg-surface-1/80"
               >
                 {[
-                  { label: 'Frais fixes', value: '2', unit: '%' },
-                  { label: 'Taux', value: '650', unit: 'XOF/€' },
+                  { label: 'Frais fixes', value: String(commissionPercent), unit: '%' },
+                  { label: 'Taux', value: formatXof(rate), unit: 'XOF/€' },
                   { label: 'Délai moyen', value: '45', unit: 'sec' },
                 ].map((stat, index) => (
                   <div
                     key={stat.label}
-                    className={`px-4 py-4 md:px-5 ${index > 0 ? 'border-l border-border' : ''}`}
+                    className={`px-4 py-4 md:px-5 ${
+                      index > 0 ? 'border-l border-border' : ''
+                    }`}
                   >
                     <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-2">
                       {stat.label}
                     </p>
                     <p className="font-mono text-[20px] font-bold leading-none tracking-tight text-foreground md:text-[24px]">
                       {stat.value}
-                      <span className="ml-1 text-[11px] font-medium text-muted-2">{stat.unit}</span>
+                      <span className="ml-1 text-[11px] font-medium text-muted-2">
+                        {stat.unit}
+                      </span>
                     </p>
                   </div>
                 ))}
@@ -224,9 +226,17 @@ export default function Home() {
             </div>
 
             <motion.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.985 }}
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 1 }
+                  : { opacity: 0, y: 24, scale: 0.985 }
+              }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.75, delay: 0.15, ease: EASE_EDITORIAL }}
+              transition={{
+                duration: prefersReducedMotion ? 0 : 0.75,
+                delay: 0.15,
+                ease: EASE_EDITORIAL,
+              }}
               className="relative mx-auto w-full max-w-[520px] lg:max-w-none"
             >
               <TransferReceipt />
@@ -243,7 +253,11 @@ export default function Home() {
                   key={brand.name}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 transition-colors duration-200 hover:border-border-strong"
                 >
-                  <div className={`flex h-9 items-center justify-center ${brand.badgeClassName ?? ''}`}>
+                  <div
+                    className={`flex h-9 items-center justify-center ${
+                      brand.badgeClassName ?? ''
+                    }`}
+                  >
                     <Image
                       src={brand.src}
                       alt={brand.name}
@@ -262,120 +276,34 @@ export default function Home() {
         </section>
 
         {/* ===== SIMULATEUR + GARANTIES ===== */}
-        <section id="features" className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28">
+        <section
+          id="features"
+          className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28"
+        >
           <div className="grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
+            {/* Colonne gauche — corrigée, fermée AVANT la droite */}
             <div>
-              {/* <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                Le corridor
-              </p> */}
               <h2 className="max-w-md text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Une ligne directe. Sans détour coûteux.
               </h2>
               <p className="mt-5 max-w-md text-[15px] leading-relaxed text-muted">
-                Simulez votre envoi avant même d’ouvrir un compte. Chaque euro envoyé est converti au taux verrouillé, sans retenue surprise à l’arrivée.
+                Simulez votre envoi avant même d&apos;ouvrir un compte. Chaque
+                euro envoyé est converti au taux verrouillé, sans retenue
+                surprise à l&apos;arrivée.
               </p>
-
-              {/* Simulateur interactif style produit */}
-              <div className="mt-8 rounded-3xl border border-border bg-surface-1 p-6 shadow-[0_12px_40px_-16px_rgba(17,17,17,0.08)] md:p-7">
-                <div className="mb-5 flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                    Simulateur instantané
-                  </span>
-                  <span className="rounded-full bg-accent/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-accent">
-                    1 € = {RATE_XOF} XOF
-                  </span>
-                </div>
-
-                <label htmlFor="sim-amount" className="mb-2 block text-[12px] font-medium text-muted">
-                  Vous envoyez (min. 50 €)
-                </label>
-                <div className="flex items-center justify-between rounded-2xl border border-border bg-background px-4 py-3 focus-within:border-accent">
-                  <input
-                    id="sim-amount"
-                    type="number"
-                    min={50}
-                    step={10}
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    className="w-full bg-transparent font-mono text-[24px] font-bold tracking-tight text-foreground outline-none"
-                  />
-                  <span className="ml-3 rounded-lg bg-surface-1 px-2.5 py-1 font-mono text-[12px] font-semibold text-foreground">
-                    EUR
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {[50, 100, 250, 500].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAmountInput(String(preset))}
-                      className={`rounded-full border px-3 py-1 font-mono text-[11px] transition-colors ${
-                        validAmount === preset
-                          ? 'border-accent bg-accent text-white'
-                          : 'border-border bg-background text-muted hover:border-border-strong hover:text-foreground'
-                      }`}
-                    >
-                      {preset} €
-                    </button>
-                  ))}
-                </div>
-
-                <div className="my-5 space-y-2 border-y border-dashed border-border-strong py-4 font-mono text-[12px]">
-                  <div className="flex justify-between text-muted">
-                    <span>Frais BENELYO (2 %)</span>
-                    <span>− {formatEur(feeEur)} €</span>
-                  </div>
-                  <div className="flex justify-between text-muted">
-                    <span>Montant converti</span>
-                    <span>{formatEur(netEur)} €</span>
-                  </div>
-                </div>
-
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
-                      Le bénéficiaire reçoit
-                    </p>
-                    <p className="mt-1 font-mono text-[28px] font-bold leading-none tracking-tight text-accent">
-                      {formatXof(receivedXof)} <span className="text-[14px]">XOF</span>
-                    </p>
-                  </div>
-
-                  <div className="flex rounded-xl border border-border bg-background p-1">
-                    {(['MTN MoMo', 'Moov Money'] as const).map((op) => (
-                      <button
-                        key={op}
-                        type="button"
-                        onClick={() => setOperator(op)}
-                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
-                          operator === op
-                            ? 'bg-foreground text-background'
-                            : 'text-muted hover:text-foreground'
-                        }`}
-                      >
-                        {op}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <Link href="/register" className="block">
-                  <Button size="lg" className="w-full rounded-xl">
-                    Virer {formatEur(validAmount)} € vers {operator}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              </div>
+              <Simulator />
             </div>
 
+            {/* Colonne droite — séparée */}
             <div className="flex flex-col gap-4 lg:pt-12">
               {guarantees.map((item, index) => {
                 const Icon = item.icon;
                 return (
                   <motion.article
                     key={item.label}
-                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+                    initial={
+                      prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }
+                    }
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.25 }}
                     transition={{
@@ -414,19 +342,23 @@ export default function Home() {
         </section>
 
         {/* ===== HOW IT WORKS ===== */}
-        <section id="how" className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28">
+        <section
+          id="how"
+          className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28"
+        >
           <div className="container mx-auto max-w-screen-2xl px-6">
             <div className="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div>
                 <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                  Du départ à l’arrivée
+                  Du départ à l&apos;arrivée
                 </p>
                 <h2 className="max-w-2xl text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                   Trois gestes. Une arrivée certaine.
                 </h2>
               </div>
               <p className="max-w-sm text-[14px] leading-relaxed text-muted">
-                Un parcours linéaire de la saisie à la réception, sans étape cachée ni conversion surprise.
+                Un parcours linéaire de la saisie à la réception, sans étape
+                cachée ni conversion surprise.
               </p>
             </div>
 
@@ -444,7 +376,9 @@ export default function Home() {
                 {routeSteps.map((step, index) => (
                   <motion.div
                     key={step.stage}
-                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
+                    initial={
+                      prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }
+                    }
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.25 }}
                     transition={{
@@ -483,11 +417,8 @@ export default function Home() {
           <div className="container mx-auto max-w-screen-2xl px-6">
             <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
               <div>
-                {/* <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                  Questions fréquentes
-                </p> */}
                 <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[42px]">
-                  Tout est clair avant l’envoi.
+                  Tout est clair avant l&apos;envoi.
                 </h2>
               </div>
 
@@ -499,10 +430,13 @@ export default function Home() {
                       <button
                         type="button"
                         aria-expanded={isOpen}
+                        aria-controls={`faq-panel-${idx}`}
                         onClick={() => setOpenFaq(isOpen ? null : idx)}
                         className="flex w-full items-center justify-between gap-4 text-left font-medium text-foreground"
                       >
-                        <span className="text-[15px] md:text-[16px]">{item.q}</span>
+                        <span className="text-[15px] md:text-[16px]">
+                          {item.q}
+                        </span>
                         <ChevronDown
                           className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${
                             isOpen ? 'rotate-180 text-accent' : ''
@@ -512,10 +446,23 @@ export default function Home() {
                       <AnimatePresence initial={false}>
                         {isOpen && (
                           <motion.div
-                            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+                            id={`faq-panel-${idx}`}
+                            role="region"
+                            initial={
+                              prefersReducedMotion
+                                ? { opacity: 1 }
+                                : { opacity: 0, height: 0 }
+                            }
                             animate={{ opacity: 1, height: 'auto' }}
-                            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                            transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_EDITORIAL }}
+                            exit={
+                              prefersReducedMotion
+                                ? { opacity: 0 }
+                                : { opacity: 0, height: 0 }
+                            }
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.25,
+                              ease: EASE_EDITORIAL,
+                            }}
                             className="overflow-hidden"
                           >
                             <p className="pt-3 text-[14px] leading-relaxed text-muted">
@@ -532,10 +479,15 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ===== CTA FINAL (contraste fort style éditorial) ===== */}
-        <section id="pricing" className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-8">
+        {/* ===== CTA FINAL ===== */}
+        <section
+          id="pricing"
+          className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-8"
+        >
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }}
+            initial={
+              prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }
+            }
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
@@ -552,8 +504,9 @@ export default function Home() {
                   Fermez la boucle.
                 </h2>
                 <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-400">
-                  50 € minimum. Aucun frais d’adhésion. Vous ne payez que le transfert,
-                  avec un tarif annoncé avant validation.
+                  {EXAMPLE_AMOUNT} € minimum. Aucun frais d&apos;adhésion. Vous
+                  ne payez que le transfert, avec un tarif annoncé avant
+                  validation.
                 </p>
               </div>
 
@@ -586,14 +539,23 @@ export default function Home() {
                 BENELYO
               </span>
               <p className="mt-1.5 text-[13px] text-muted">
-                Corridor France — Bénin · Paiement par carte, livraison Mobile Money.
+                Corridor France — Bénin · Paiement par carte, livraison Mobile
+                Money.
               </p>
             </div>
             <div className="flex flex-wrap gap-6 text-[13px] text-muted">
-              <Link href="#features" className="hover:text-foreground">Simulateur</Link>
-              <Link href="#how" className="hover:text-foreground">Étapes</Link>
-              <Link href="/login" className="hover:text-foreground">Connexion</Link>
-              <Link href="/register" className="hover:text-foreground">Ouvrir un compte</Link>
+              <Link href="#features" className="hover:text-foreground">
+                Simulateur
+              </Link>
+              <Link href="#how" className="hover:text-foreground">
+                Étapes
+              </Link>
+              <Link href="/login" className="hover:text-foreground">
+                Connexion
+              </Link>
+              <Link href="/register" className="hover:text-foreground">
+                Ouvrir un compte
+              </Link>
             </div>
           </div>
         </footer>

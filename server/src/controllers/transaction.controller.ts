@@ -1,4 +1,5 @@
-import { Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { AppError } from '../utils/errors';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { createTransfer, computeAmounts } from '../services/transaction.service';
@@ -8,12 +9,23 @@ import {
 } from '../validators/transaction.validator';
 import { prisma } from '../lib/prisma';
 
-// Simulation : calcule les montants sans créer de transaction
-export const simulateTransfer = async (req: AuthRequest, res: Response, next: NextFunction) => {
+// Schéma de validation pour la simulation (route publique)
+const simulateSchema = z.object({
+  amountEur: z
+    .number({ message: 'Montant requis' })
+    .positive('Montant invalide')
+    .finite('Montant invalide'),
+});
+
+// ===== SIMULATION (publique, pas d'auth) =====
+export const simulateTransfer = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   try {
-    const { amountEur } = req.body;
-    if (!amountEur) throw new AppError('Montant requis', 422);
-    const amounts = await computeAmounts(Number(amountEur));
+    const { amountEur } = simulateSchema.parse(req.body);
+    const amounts = await computeAmounts(amountEur);
     res.json({
       success: true,
       data: {
@@ -24,18 +36,36 @@ export const simulateTransfer = async (req: AuthRequest, res: Response, next: Ne
         amountXof: amounts.amountXof.toString(),
       },
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const createTransferHandler = async (req: AuthRequest, res: Response, next: NextFunction) => {
+// ===== TRANSFERT RÉEL (protégé) =====
+export const createTransferHandler = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const data = createTransferSchema.parse(req.body);
-    const result = await createTransfer(req.user!.userId, data.beneficiaryId, data.amountEur);
+    const result = await createTransfer(
+      req.user!.userId,
+      data.beneficiaryId,
+      data.amountEur
+    );
     res.status(201).json({ success: true, data: result });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const listTransactions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+// ===== LISTE (protégé) =====
+export const listTransactions = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const transactions = await prisma.transaction.findMany({
       where: { userId: req.user!.userId },
@@ -43,19 +73,26 @@ export const listTransactions = async (req: AuthRequest, res: Response, next: Ne
       include: { beneficiary: true },
     });
     res.json({ success: true, data: transactions });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getTransaction = async (req: AuthRequest, res: Response, next: NextFunction) => {
+// ===== DÉTAIL (protégé) =====
+export const getTransaction = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
-    // ✅ Validation du param d'URL
     const { id } = transactionIdParamSchema.parse(req.params);
-
     const transaction = await prisma.transaction.findFirst({
       where: { id, userId: req.user!.userId },
       include: { beneficiary: true },
     });
     if (!transaction) throw new AppError('Transaction introuvable', 404);
     res.json({ success: true, data: transaction });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };

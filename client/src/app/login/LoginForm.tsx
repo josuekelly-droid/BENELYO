@@ -39,20 +39,33 @@ export function LoginForm() {
   const fmt = (n: number) => n.toLocaleString('fr-FR');
 
   const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
+  e.preventDefault();
+  setError(null);
+  setLoading(true);
 
-    try {
-      await api.post('/auth/login', { email, password, rememberMe });
-      router.push(redirectTo);
-      router.refresh();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Erreur inconnue. Réessayez.');
-    } finally {
-      setLoading(false);
+  try {
+    const { data } = await api.post('/auth/login', { email, password, rememberMe });
+
+    // ✅ Redirection selon le statut KYC
+    const kycStatus = data.data.kycStatus;
+
+    if (searchParams.get('from')) {
+      // Redirection explicite demandée (ex: /kyc après un click sur lien email)
+      router.push(searchParams.get('from')!);
+    } else if (kycStatus !== 'APPROVED') {
+      // KYC pas validé → on l'envoie le compléter
+      router.push('/kyc');
+    } else {
+      // Compte OK → dashboard
+      router.push('/dashboard');
     }
-  };
+    router.refresh();
+  } catch (err: any) {
+    setError(err.response?.data?.message || 'Erreur inconnue. Réessayez.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <MotionConfig reducedMotion="user">

@@ -160,6 +160,7 @@ export const login = async (
         email: user.email,
         firstName: user.firstName,
         role: user.role,
+        kycStatus: user.kycStatus,
       },
     });
   } catch (err) {

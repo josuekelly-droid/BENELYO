@@ -3,19 +3,28 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, LogOut } from 'lucide-react';
 import { buttonVariants } from '../ui/Button';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
+import { api } from '@/lib/api';
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<{ firstName: string; role: string } | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
 
-  // ✅ Taux dynamique (fallback 650 pendant chargement)
+  // ✅ Taux dynamique
   const rate = settings?.exchangeRate ?? 650;
   const formatRate = rate.toLocaleString('fr-FR');
+
+  // ✅ Vérification de la session au chargement
+  useEffect(() => {
+    api.get('/auth/me')
+      .then((res) => setUser(res.data.data))
+      .catch(() => setUser(null));
+  }, []);
 
   // Scroll listener
   useEffect(() => {
@@ -28,16 +37,12 @@ export function Header() {
   // Escape + body scroll lock
   useEffect(() => {
     if (!mobileOpen) return;
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMobileOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-
-    // ✅ Scroll lock
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = originalOverflow;
@@ -45,6 +50,11 @@ export function Header() {
   }, [mobileOpen]);
 
   const closeMobile = () => setMobileOpen(false);
+
+  const handleLogout = async () => {
+    await api.post('/auth/logout').catch(() => {});
+    window.location.href = '/login';
+  };
 
   return (
     <header
@@ -63,11 +73,10 @@ export function Header() {
           <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
             BENELYO
           </span>
-          {/* Badge signature — 3px pour rester carré, hors échelle volontaire */}
           <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
         </Link>
 
-        {/* Ticker live — taux dynamique */}
+        {/* Ticker live */}
         <div className="hidden items-center gap-3 rounded-full border border-border bg-surface-1/70 px-4 py-1.5 lg:flex">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
@@ -90,19 +99,19 @@ export function Header() {
           className="hidden items-center gap-7 text-[13px] md:flex"
         >
           <Link
-            href="#features"
+            href="/#features"
             className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Fonctionnalités
           </Link>
           <Link
-            href="#how"
+            href="/#how"
             className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Comment ça marche
           </Link>
           <Link
-            href="#pricing"
+            href="/#pricing"
             className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Tarifs
@@ -110,16 +119,36 @@ export function Header() {
         </nav>
 
         {/* CTA desktop */}
-        <div className="hidden items-center gap-2 md:flex">
-          <Link
-            href="/login"
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-          >
-            Connexion
-          </Link>
-          <Link href="/register" className={buttonVariants({ size: 'sm' })}>
-            Commencer
-          </Link>
+        <div className="hidden items-center gap-3 md:flex">
+          {user ? (
+            <>
+              <Link
+                href="/dashboard"
+                className="text-[13px] font-medium text-foreground hover:text-accent transition-colors"
+              >
+                {user.firstName}
+              </Link>
+              <button
+                onClick={handleLogout}
+                aria-label="Se déconnecter"
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-2' })}
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                Connexion
+              </Link>
+              <Link href="/register" className={buttonVariants({ size: 'sm' })}>
+                Commencer
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Burger mobile */}
@@ -139,7 +168,6 @@ export function Header() {
       <AnimatePresence>
         {mobileOpen && (
           <>
-            {/* ✅ Backdrop cliquable pour fermer */}
             <motion.div
               key="backdrop"
               initial={{ opacity: 0 }}
@@ -168,44 +196,64 @@ export function Header() {
                 className="container mx-auto flex flex-col gap-2 px-6 py-5"
               >
                 <Link
-                  href="#features"
+                  href="/#features"
                   onClick={closeMobile}
                   className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
                 >
                   Fonctionnalités
                 </Link>
                 <Link
-                  href="#how"
+                  href="/#how"
                   onClick={closeMobile}
                   className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
                 >
                   Comment ça marche
                 </Link>
                 <Link
-                  href="#pricing"
+                  href="/#pricing"
                   onClick={closeMobile}
                   className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
                 >
                   Tarifs
                 </Link>
                 <div className="mt-3 flex flex-col gap-2.5 border-t border-border pt-4">
-                  <Link
-                    href="/login"
-                    onClick={closeMobile}
-                    className={buttonVariants({
-                      variant: 'secondary',
-                      className: 'w-full',
-                    })}
-                  >
-                    Connexion
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={closeMobile}
-                    className={buttonVariants({ className: 'w-full' })}
-                  >
-                    Commencer
-                  </Link>
+                  {user ? (
+                    <>
+                      <Link
+                        href="/dashboard"
+                        onClick={closeMobile}
+                        className={buttonVariants({ variant: 'secondary', className: 'w-full' })}
+                      >
+                        Mon tableau de bord
+                      </Link>
+                      <button
+                        onClick={() => {
+                          closeMobile();
+                          handleLogout();
+                        }}
+                        className={buttonVariants({ variant: 'ghost', className: 'w-full' })}
+                      >
+                        Se déconnecter
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href="/login"
+                        onClick={closeMobile}
+                        className={buttonVariants({ variant: 'secondary', className: 'w-full' })}
+                      >
+                        Connexion
+                      </Link>
+                      <Link
+                        href="/register"
+                        onClick={closeMobile}
+                        className={buttonVariants({ className: 'w-full' })}
+                      >
+                        Commencer
+                      </Link>
+                    </>
+                  )}
                 </div>
               </nav>
             </motion.div>

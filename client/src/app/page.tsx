@@ -155,12 +155,12 @@ export default function Home() {
         <section className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-12 lg:pb-28 lg:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14">
             <div>
-              <motion.div
+              {/* <motion.div
                 {...fadeUp(0)}
                 className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-border bg-surface-1 px-3.5 py-1.5"
               >
                 <span className="h-2 w-2 rounded-full bg-accent" />
-              </motion.div>
+              </motion.div> */}
 
               <motion.h1
                 {...fadeUp(0.08)}

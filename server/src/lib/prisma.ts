@@ -9,3 +9,9 @@ export const prisma =
   });
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+
+// ✅ Log de connexion — vérifie Neon au démarrage
+prisma
+  .$connect()
+  .then(() => console.log('[PRISMA] Connected ✅'))
+  .catch((err) => console.error('[PRISMA] Connection error:', err.message));

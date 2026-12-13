@@ -53,7 +53,7 @@ const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5000;
 // ✅ CRITIQUE : Railway (et la plupart des PaaS) utilise un reverse proxy
 // Sans ceci, express-rate-limit lit req.ip comme l'IP du proxy (127.0.0.1)
-// au lieu de la vraie IP de l'utilisateur, et throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+// au lieu de la vraie IP de l'utilisateur
 app.set('trust proxy', 1);
 // --- Sécurité HTTP headers ---
 app.use((0, helmet_1.default)());
@@ -63,17 +63,24 @@ app.use(express_1.default.json({
         req.rawBody = buf.toString('utf8');
     },
 }));
-// --- CORS dynamique (local + prod) ---
+// --- CORS dynamique (local + prod + previews Vercel) ---
 const allowedOrigins = [
     'http://localhost:3000',
     process.env.FRONTEND_URL,
 ].filter(Boolean);
+// ✅ Regex pour autoriser toutes les previews Vercel du projet BENELYO
+// Format : benelyo-<hash>.vercel.app (URL de preview jetable)
+const VERCEL_PREVIEW_PATTERN = /^https:\/\/benelyo-[a-z0-9-]+\.vercel\.app$/;
 app.use((0, cors_1.default)({
     origin: (origin, callback) => {
         // Autorise les requêtes sans origin (Postman, curl, webhooks serveur-à-serveur)
         if (!origin)
             return callback(null, true);
+        // Origines explicitement autorisées (localhost + production)
         if (allowedOrigins.includes(origin))
+            return callback(null, true);
+        // ✅ Previews Vercel du projet BENELYO
+        if (VERCEL_PREVIEW_PATTERN.test(origin))
             return callback(null, true);
         return callback(new Error(`Origin not allowed by CORS: ${origin}`));
     },

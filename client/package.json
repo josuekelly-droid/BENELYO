@@ -11,12 +11,15 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",
     "axios": "^1.22.0",
+    "clsx": "^2.1.1",
     "framer-motion": "^15.0.2",
+    "geist": "^1.10.0",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.93.0",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

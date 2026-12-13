@@ -15,6 +15,11 @@ import settingsRoutes from './routes/settings.routes';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// ✅ CRITIQUE : Railway (et la plupart des PaaS) utilise un reverse proxy
+// Sans ceci, express-rate-limit lit req.ip comme l'IP du proxy (127.0.0.1)
+// au lieu de la vraie IP de l'utilisateur, et throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+app.set('trust proxy', 1);
+
 // --- Sécurité HTTP headers ---
 app.use(helmet());
 
@@ -50,14 +55,13 @@ app.use(cookieParser());
 // globalLimiter
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300, // augmenté pour tolérer les simulations
+  max: 300,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  skip: (req) => req.path.startsWith('/transactions/simulate'), // ✅ skip
+  skip: (req) => req.path.startsWith('/transactions/simulate'),
   message: { success: false, message: 'Trop de requêtes, réessayez plus tard.' },
 });
 app.use('/api/', globalLimiter);
-
 
 // --- Health check ---
 app.get('/api/health', (_req, res) => res.json({ status: 'OK' }));
@@ -76,7 +80,6 @@ app.use(errorHandler);
 const start = async () => {
   await connectRedis();
 
-  // ⚠️ Charge les queues + workers BullMQ (payout)
   await import('./lib/queues');
 
   app.listen(PORT, () => {

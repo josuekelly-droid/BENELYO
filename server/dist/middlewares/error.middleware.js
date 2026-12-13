@@ -8,10 +8,17 @@ const errorHandler = (err, _req, res, _next) => {
         return res.status(err.statusCode).json({ success: false, message: err.message });
     }
     if (err instanceof zod_1.ZodError) {
+        const details = err.issues.map((e) => ({
+            field: e.path.join('.'),
+            message: e.message,
+            code: e.code,
+        }));
+        // ✅ Log côté serveur (Railway) — indispensable pour diagnostiquer
+        console.error('[ZOD VALIDATION]', JSON.stringify(details, null, 2));
         return res.status(422).json({
             success: false,
             message: 'Données invalides',
-            errors: err.issues.map((e) => ({ field: e.path.join('.'), message: e.message })),
+            errors: details,
         });
     }
     console.error('[UNHANDLED ERROR]', err);

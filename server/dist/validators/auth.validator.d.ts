@@ -1,14 +1,9 @@
 import { z } from 'zod';
 export declare const registerSchema: z.ZodObject<{
-    honeypot: z.ZodOptional<z.ZodString>;
-    mathA: z.ZodNumber;
-    mathB: z.ZodNumber;
-    mathAnswer: z.ZodNumber;
-    formOpenedAt: z.ZodNumber;
     firstName: z.ZodString;
     lastName: z.ZodString;
     email: z.ZodString;
-    phone: z.ZodString;
+    phone: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     password: z.ZodString;
     acceptTerms: z.ZodLiteral<true>;
 }, z.core.$strip>;

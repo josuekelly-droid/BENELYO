@@ -51,6 +51,10 @@ const webhook_routes_1 = __importDefault(require("./routes/webhook.routes"));
 const settings_routes_1 = __importDefault(require("./routes/settings.routes"));
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5000;
+// ✅ CRITIQUE : Railway (et la plupart des PaaS) utilise un reverse proxy
+// Sans ceci, express-rate-limit lit req.ip comme l'IP du proxy (127.0.0.1)
+// au lieu de la vraie IP de l'utilisateur, et throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+app.set('trust proxy', 1);
 // --- Sécurité HTTP headers ---
 app.use((0, helmet_1.default)());
 // --- ⚠️ CRITIQUE : capture le rawBody pour vérifier la signature HMAC des webhooks ---
@@ -79,10 +83,10 @@ app.use((0, cookie_parser_1.default)());
 // globalLimiter
 const globalLimiter = (0, express_rate_limit_1.rateLimit)({
     windowMs: 15 * 60 * 1000,
-    max: 300, // augmenté pour tolérer les simulations
+    max: 300,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: (req) => req.path.startsWith('/transactions/simulate'), // ✅ skip
+    skip: (req) => req.path.startsWith('/transactions/simulate'),
     message: { success: false, message: 'Trop de requêtes, réessayez plus tard.' },
 });
 app.use('/api/', globalLimiter);
@@ -99,7 +103,6 @@ app.use(error_middleware_1.errorHandler);
 // --- Démarrage ---
 const start = async () => {
     await (0, redis_1.connectRedis)();
-    // ⚠️ Charge les queues + workers BullMQ (payout)
     await Promise.resolve().then(() => __importStar(require('./lib/queues')));
     app.listen(PORT, () => {
         console.log(`[SERVER] Running on http://localhost:${PORT}`);

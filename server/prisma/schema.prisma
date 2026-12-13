@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+  FINANCIAL_MANAGER
+  SUPPORT
+}
+
+enum Operator {
+  MTN
+  MOOV
+}
+
+enum TransactionStatus {
+  INITIATED
+  PENDING_PAYMENT
+  PAYMENT_CONFIRMED
+  PROCESSING
+  PAYOUT_IN_PROGRESS
+  SUCCESS
+  FAILED
+  REFUND_IN_PROGRESS
+  REFUNDED
+  UNDER_REVIEW
+}
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String
+  role          Role          @default(USER)
+  isVerified    Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  beneficiaries Beneficiary[]
+  transactions  Transaction[]
+}
+
+model Beneficiary {
+  id          String        @id @default(uuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id])
+  firstName   String
+  lastName    String
+  phone       String
+  operator    Operator
+  isDeleted   Boolean       @default(false) // Soft delete pour garder l'historique
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  transactions Transaction[]
+}
+
+model Transaction {
+  id                  String            @id @default(uuid())
+  reference           String            @unique @default(uuid())
+  userId              String
+  user                User              @relation(fields: [userId], references: [id])
+  beneficiaryId       String
+  beneficiary         Beneficiary       @relation(fields: [beneficiaryId], references: [id])
+  
+  amountEur           Decimal           @db.Decimal(10, 2)
+  commissionEur       Decimal           @db.Decimal(10, 2)
+  netAmountEur        Decimal           @db.Decimal(10, 2)
+  exchangeRate        Decimal           @db.Decimal(10, 4)
+  amountXof           Decimal           @db.Decimal(10, 2)
+  
+  status              TransactionStatus @default(INITIATED)
+  fedapayTransactionId String?
+  fedapayPayoutId      String?
+  
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+}
+
+model Settings {
+  id            String   @id @default("global")
+  exchangeRate  Decimal  @default(650.00) @db.Decimal(10, 4)
+  commissionRate Decimal @default(0.02) @db.Decimal(5, 4)
+  minAmount     Decimal  @default(50.00) @db.Decimal(10, 2)
+  maxAmount     Decimal  @default(3000.00) @db.Decimal(10, 2)
+  updatedAt     DateTime @updatedAt
+}

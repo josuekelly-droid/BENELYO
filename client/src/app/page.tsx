@@ -16,7 +16,15 @@ export default function Home() {
   const paymentBrands = [
     { name: 'Visa', role: 'Émission carte', src: '/brands/visa.svg', width: 82, height: 28, className: 'h-6 w-auto' },
     { name: 'Mastercard', role: 'Émission carte', src: '/brands/mastercard.svg', width: 70, height: 28, className: 'h-7 w-auto' },
-    { name: 'MTN MoMo', role: 'Livraison Bénin', src: '/brands/mtn-momo.svg', width: 36, height: 36, className: 'h-8 w-8' },
+    {
+      name: 'MTN MoMo',
+      role: 'Livraison Bénin',
+      src: '/brands/mtn-momo.svg',
+      width: 36,
+      height: 36,
+      className: 'h-full w-full',
+      badgeClassName: 'h-9 w-9 rounded-xl bg-[#ffcb05] p-1.5',
+    },
     { name: 'Moov Money', role: 'Livraison Bénin', src: '/brands/moov-africa.png', width: 104, height: 36, className: 'h-8 w-auto' },
     { name: 'FedaPay', role: 'Compensation', src: '/brands/fedapay.svg', width: 108, height: 24, className: 'h-5 w-auto brightness-0 invert' },
   ];
@@ -170,7 +178,7 @@ export default function Home() {
                   key={brand.name}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-background/70 px-4 py-3.5 transition-colors duration-200 hover:border-border"
                 >
-                  <div className="flex h-8 items-center justify-center">
+                  <div className={`flex h-9 items-center justify-center ${brand.badgeClassName ?? ''}`}>
                     <Image
                       src={brand.src}
                       alt={brand.name}

@@ -21,7 +21,7 @@ export default function NotFound() {
           <div className="grid items-center gap-16 lg:grid-cols-[1fr_0.85fr]">
             {/* ===== Colonne gauche : typographie 404 ===== */}
             <div>
-              <motion.p
+              {/* <motion.p
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE_EDITORIAL }}
@@ -29,7 +29,7 @@ export default function NotFound() {
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                 ERR · 404 · ROUTE_NOT_FOUND
-              </motion.p>
+              </motion.p> */}
 
               <motion.h1
                 initial={

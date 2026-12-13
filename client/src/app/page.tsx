@@ -265,9 +265,9 @@ export default function Home() {
         <section id="features" className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28">
           <div className="grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
             <div>
-              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+              {/* <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                 Le corridor
-              </p>
+              </p> */}
               <h2 className="max-w-md text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Une ligne directe. Sans détour coûteux.
               </h2>
@@ -483,9 +483,9 @@ export default function Home() {
           <div className="container mx-auto max-w-screen-2xl px-6">
             <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
               <div>
-                <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                {/* <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                   Questions fréquentes
-                </p>
+                </p> */}
                 <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[42px]">
                   Tout est clair avant l’envoi.
                 </h2>

@@ -24,20 +24,28 @@ export function Header() {
       }`}
     >
       <div className="container mx-auto flex h-16 max-w-screen-2xl items-center justify-between px-6">
-        <Link href="/" className="flex items-center gap-2 group">
-          <div className="h-7 w-7 rounded-md bg-accent flex items-center justify-center group-hover:accent-glow transition-all">
-            <span className="text-white font-bold text-sm">B</span>
-          </div>
-          <span className="font-bold text-lg tracking-tight">BENELYO</span>
+        {/* Logo texte, sans badge */}
+        <Link href="/" className="group flex items-center gap-1">
+          <span className="text-[15px] font-bold tracking-[-0.04em] text-foreground">
+            BENELYO
+          </span>
+          <span className="h-1 w-1 rounded-full bg-accent transition-transform group-hover:scale-150" />
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm">
+        {/* Ticker live discret au centre */}
+        <div className="hidden lg:flex items-center gap-2 font-mono text-[11px] text-muted-2">
+          <span className="h-1 w-1 rounded-full bg-success animate-pulse" />
+          <span className="uppercase tracking-widest">EUR/XOF</span>
+          <span className="text-foreground font-semibold">650,00</span>
+        </div>
+
+        <nav className="hidden md:flex items-center gap-8 text-[13px]">
           <Link href="#features" className="text-muted hover:text-foreground transition-colors">Fonctionnalités</Link>
           <Link href="#how" className="text-muted hover:text-foreground transition-colors">Comment ça marche</Link>
           <Link href="#pricing" className="text-muted hover:text-foreground transition-colors">Tarifs</Link>
         </nav>
 
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-2">
           <Link href="/login">
             <Button variant="ghost" size="sm">Connexion</Button>
           </Link>
@@ -54,7 +62,6 @@ export function Header() {
         </button>
       </div>
 
-      {/* Menu mobile */}
       {mobileOpen && (
         <div className="md:hidden glass border-t border-border">
           <nav className="container mx-auto px-6 py-6 flex flex-col gap-4">

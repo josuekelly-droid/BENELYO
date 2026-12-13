@@ -53,12 +53,8 @@ export const verifyAntiBot = (
       throw new AppError('Vérification anti-bot échouée', 400);
     }
 
-    // Nettoyage : on ne stocke jamais ces champs en BDD
-    delete (req.body as AntiBotPayload).honeypot;
-    delete (req.body as AntiBotPayload).mathA;
-    delete (req.body as AntiBotPayload).mathB;
-    delete (req.body as AntiBotPayload).mathAnswer;
-    delete (req.body as AntiBotPayload).formOpenedAt;
+    // ✅ Les champs restent dans req.body — Zod les revalide (double sécurité)
+    // Ils ne vont PAS en BDD car prisma.user.create ne les liste pas
 
     next();
   } catch (err) {

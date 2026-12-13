@@ -44,7 +44,7 @@ export default function Home() {
       src: '/brands/mastercard.svg',
       width: 70,
       height: 28,
-      className: 'h-7 w-auto',
+      className: 'h-9 w-auto',
     },
     {
       name: 'MTN MoMo',

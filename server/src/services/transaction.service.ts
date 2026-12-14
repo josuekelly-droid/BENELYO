@@ -18,6 +18,14 @@ export const computeAmounts = async (amountEurInput: number) => {
 
   const commissionEur = amountEur.mul(settings.commissionRate).toDecimalPlaces(2);
   const netAmountEur = amountEur.sub(commissionEur);
+
+  // ✅ BRUT XOF : ce que le client paie réellement à FedaPay (50€ × 650 = 32 500 XOF)
+  // C'est sur ce montant que FedaPay prélève ses 3,60 % de frais carte
+  const grossAmountXof = amountEur
+    .mul(settings.exchangeRate)
+    .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
+
+  // ✅ NET XOF : ce que le bénéficiaire reçoit (46,50€ × 650 = 30 225 XOF à 7%)
   const amountXof = netAmountEur
     .mul(settings.exchangeRate)
     .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
@@ -27,7 +35,8 @@ export const computeAmounts = async (amountEurInput: number) => {
     commissionEur,
     netAmountEur,
     exchangeRate: settings.exchangeRate,
-    amountXof,
+    grossAmountXof,  // ← NOUVEAU : montant brut pour FedaPay
+    amountXof,       // ← NET : montant reçu par le bénéficiaire
   };
 };
 
@@ -96,24 +105,34 @@ export const createTransfer = async (
   try {
     // ✅ Parse le téléphone pour extraire pays + numéro local
     const parsedPhone = parsePhoneNumber(user.phone);
-    
-    // ✅ Montant XOF forcé en entier
-    const amountXofInt = Math.round(Number(amounts.amountXof));
+
+    // ✅ CRITIQUE : on envoie le BRUT XOF à FedaPay (50€ = 32 500 XOF)
+    // Pas le net (46,50€ = 30 225 XOF). Sinon on perd notre commission.
+    const grossXofInt = Math.round(Number(amounts.grossAmountXof));
 
     // ✅ Log du payload envoyé (utile pour debug)
     console.log('[FEDAPAY PAYIN] Envoi:', {
-      amount: amountXofInt,
+      amount: grossXofInt,
+      netToBeneficiary: Number(amounts.amountXof),
       currency: 'XOF',
       customer: {
         name: `${user.firstName} ${user.lastName}`,
         email: user.email,
         phone: parsedPhone,
       },
+      breakdown: {
+        amountEur: amounts.amountEur.toString(),
+        commissionEur: amounts.commissionEur.toString(),
+        netAmountEur: amounts.netAmountEur.toString(),
+        exchangeRate: amounts.exchangeRate.toString(),
+        grossAmountXof: amounts.grossAmountXof.toString(),
+        netAmountXof: amounts.amountXof.toString(),
+      },
     });
 
     const fedaTx = await FedaTransaction.create({
       description: `Transfert BENELYO #${transaction.reference.slice(0, 8)}`,
-      amount: amountXofInt,
+      amount: grossXofInt,  // ✅ BRUT (32 500 XOF pour 50€)
       currency: { iso: 'XOF' },
       callback_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/transfer/callback`,
       customer: {
@@ -147,7 +166,8 @@ export const createTransfer = async (
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
-        amountXof: amounts.amountXof.toString(),
+        grossAmountXof: amounts.grossAmountXof.toString(),  // ← ce que le client paie
+        amountXof: amounts.amountXof.toString(),             // ← ce que le bénéficiaire reçoit
       },
     };
   } catch (err: any) {

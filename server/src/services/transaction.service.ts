@@ -31,6 +31,35 @@ export const computeAmounts = async (amountEurInput: number) => {
   };
 };
 
+// ✅ Détecte le pays + numéro local depuis le préfixe international
+const parsePhoneNumber = (phone: string): { number: string; country: string } => {
+  const cleaned = phone.replace(/[\s\-\(\)\.]/g, '');
+
+  // Côte d'Ivoire
+  if (cleaned.startsWith('+225')) {
+    return { number: cleaned.replace(/^\+225/, ''), country: 'ci' };
+  }
+  // Bénin
+  if (cleaned.startsWith('+229')) {
+    return { number: cleaned.replace(/^\+229/, ''), country: 'bj' };
+  }
+  // Sénégal
+  if (cleaned.startsWith('+221')) {
+    return { number: cleaned.replace(/^\+221/, ''), country: 'sn' };
+  }
+  // Togo
+  if (cleaned.startsWith('+228')) {
+    return { number: cleaned.replace(/^\+228/, ''), country: 'tg' };
+  }
+  // France (par défaut pour les expéditeurs)
+  if (cleaned.startsWith('+33')) {
+    return { number: cleaned.replace(/^\+33/, ''), country: 'fr' };
+  }
+
+  // Fallback : on retire juste le +
+  return { number: cleaned.replace(/^\+/, ''), country: 'fr' };
+};
+
 // Crée la transaction en BDD + initie le payin FedaPay
 export const createTransfer = async (
   userId: string,
@@ -63,11 +92,28 @@ export const createTransfer = async (
     },
   });
 
-  // 4. Payin FedaPay (côté serveur, avec la clé secrète)
+  // 4. Payin FedaPay
   try {
+    // ✅ Parse le téléphone pour extraire pays + numéro local
+    const parsedPhone = parsePhoneNumber(user.phone);
+    
+    // ✅ Montant XOF forcé en entier
+    const amountXofInt = Math.round(Number(amounts.amountXof));
+
+    // ✅ Log du payload envoyé (utile pour debug)
+    console.log('[FEDAPAY PAYIN] Envoi:', {
+      amount: amountXofInt,
+      currency: 'XOF',
+      customer: {
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        phone: parsedPhone,
+      },
+    });
+
     const fedaTx = await FedaTransaction.create({
       description: `Transfert BENELYO #${transaction.reference.slice(0, 8)}`,
-      amount: Number(amounts.amountXof), // ✅ COHÉRENT avec currency XOF
+      amount: amountXofInt,
       currency: { iso: 'XOF' },
       callback_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/transfer/callback`,
       customer: {
@@ -75,8 +121,8 @@ export const createTransfer = async (
         lastname: user.lastName,
         email: user.email,
         phone_number: {
-          number: user.phone.replace(/^\+/, ''), // sans le "+"
-          country: 'bj', // ⚠️ le client est en France mais le compte Mobile Money est béninois — à valider avec FedaPay
+          number: parsedPhone.number,
+          country: parsedPhone.country,
         },
       },
     });
@@ -109,7 +155,16 @@ export const createTransfer = async (
       where: { id: transaction.id },
       data: { status: 'FAILED' },
     });
-    console.error('[FEDAPAY PAYIN ERROR]', err?.message || err);
+
+    // ✅ Log ultra-détaillé de l'erreur FedaPay
+    console.error('[FEDAPAY PAYIN ERROR]', {
+      message: err?.message,
+      httpStatus: err?.httpStatus,
+      errorMessage: err?.errorMessage,
+      errors: err?.errors,
+      fullResponse: err?.httpResponse?.data,
+    });
+
     throw new AppError('Erreur lors de la création du paiement', 500);
   }
 };

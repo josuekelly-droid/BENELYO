@@ -58,9 +58,9 @@ export default function TransferPage() {
   // Simulation à chaque changement de montant (debounce)
   useEffect(() => {
     const numAmount = parseFloat(amount);
-    if (!numAmount || numAmount < 50 || numAmount > 3000) {
+    if (!numAmount || numAmount < 50 || numAmount > 3300) {
       setSimulation(null);
-      setSimError(numAmount < 50 ? 'Minimum 50 €' : numAmount > 3000 ? 'Maximum 3 000 €' : null);
+      setSimError(numAmount < 50 ? 'Minimum 50 €' : numAmount > 3300 ? 'Maximum 3 300 €' : null);
       return;
     }
 

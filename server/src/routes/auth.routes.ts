@@ -11,6 +11,7 @@ import {
   forgotPassword,
   resetPassword,
 } from '../controllers/auth.controller';
+import { updateProfile, changePassword } from '../controllers/auth.controller';
 
 const router = Router();
 
@@ -36,5 +37,7 @@ router.get('/me', requireAuth, me);
 router.get('/verify-email/:token', verifyEmail);
 router.post('/forgot-password', resetLimiter, forgotPassword);
 router.post('/reset-password', strictLimiter, resetPassword);
+router.patch('/profile', requireAuth, updateProfile);
+router.post('/change-password', requireAuth, changePassword);
 
 export default router;

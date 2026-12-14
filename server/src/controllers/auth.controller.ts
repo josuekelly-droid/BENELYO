@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import { z } from 'zod';  // ✅ AJOUTÉ — manquait pour updateProfile/changePassword
 import { prisma } from '../lib/prisma';
 import { hashPassword, comparePassword } from '../utils/password';
 import { signToken, storeSession, revokeSession } from '../utils/jwt';
@@ -13,6 +14,7 @@ import {
 } from '../validators/auth.validator';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/email';
+import { redis } from '../lib/redis';
 
 const isProd = process.env.NODE_ENV === 'production';
 const COOKIE_OPTIONS = {
@@ -123,7 +125,6 @@ export const login = async (
     }
 
     if (!user.isVerified) {
-      // Renvoie un nouvel email de vérification
       const verifyToken = crypto.randomBytes(32).toString('hex');
       await prisma.user.update({
         where: { id: user.id },
@@ -258,7 +259,6 @@ export const forgotPassword = async (
     const { email } = forgotPasswordSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email } });
 
-    // Réponse identique même si l'email n'existe pas (anti-enumeration)
     if (!user) {
       return res.json({
         success: true,
@@ -324,6 +324,109 @@ export const resetPassword = async (
     res.json({
       success: true,
       message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== METTRE À JOUR LE PROFIL =====
+export const updateProfile = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const data = z
+      .object({
+        firstName: z.string().min(2).max(50),
+        lastName: z.string().min(2).max(50),
+        phone: z
+          .string()
+          .transform((v) => v.replace(/[\s\-\(\)\.]/g, ''))
+          .pipe(z.string().regex(/^\+?[0-9]{8,15}$/, 'Numéro invalide')),
+      })
+      .parse(req.body);
+
+    const user = await prisma.user.update({
+      where: { id: req.user!.userId },
+      data,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        role: true,
+        kycStatus: true,
+      },
+    });
+
+    res.json({ success: true, data: user });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== CHANGER LE MOT DE PASSE =====
+export const changePassword = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const data = z
+      .object({
+        currentPassword: z.string().min(1, 'Mot de passe actuel requis'),
+        newPassword: z
+          .string()
+          .min(8, 'Minimum 8 caractères')
+          .regex(/[A-Z]/, 'Doit contenir une majuscule')
+          .regex(/[a-z]/, 'Doit contenir une minuscule')
+          .regex(/[0-9]/, 'Doit contenir un chiffre'),
+      })
+      .parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+    });
+    if (!user) throw new AppError('Utilisateur introuvable', 404);
+
+    const valid = await comparePassword(data.currentPassword, user.password);
+    if (!valid) throw new AppError('Mot de passe actuel incorrect', 401);
+
+    const hashed = await hashPassword(data.newPassword);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashed },
+    });
+
+    // ✅ Révocation de toutes les sessions avec SCAN (non-bloquant)
+    // redis.keys() est à éviter en prod car il bloque Redis sur de gros volumes
+    let cursor = '0';
+    do {
+      const result = await redis.scan(cursor, {
+        MATCH: 'session:*',
+        COUNT: 100,
+      });
+      cursor = result.cursor;
+      if (result.keys.length > 0) {
+        const userSessions = await Promise.all(
+          result.keys.map(async (k) => ({
+            key: k,
+            val: await redis.get(k),
+          }))
+        );
+        const toDelete = userSessions
+          .filter((s) => s.val === user.id)
+          .map((s) => s.key);
+        if (toDelete.length > 0) await redis.del(toDelete);
+      }
+    } while (cursor !== '0');
+
+    res.json({
+      success: true,
+      message: 'Mot de passe modifié. Reconnectez-vous.',
     });
   } catch (err) {
     next(err);

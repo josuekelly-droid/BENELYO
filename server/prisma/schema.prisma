@@ -122,6 +122,7 @@ model Transaction {
   commissionEur       Decimal           @db.Decimal(10, 2)
   netAmountEur        Decimal           @db.Decimal(10, 2)
   exchangeRate        Decimal           @db.Decimal(10, 4)
+  grossAmountXof      Decimal           @db.Decimal(10, 2) // @default(0)
   amountXof           Decimal           @db.Decimal(10, 2)
   
   status              TransactionStatus @default(INITIATED)

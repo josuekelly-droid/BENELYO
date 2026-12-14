@@ -96,6 +96,7 @@ export const createTransfer = async (
       commissionEur: amounts.commissionEur,
       netAmountEur: amounts.netAmountEur,
       exchangeRate: amounts.exchangeRate,
+      grossAmountXof: amounts.grossAmountXof,
       amountXof: amounts.amountXof,
       status: 'INITIATED',
     },

@@ -3,6 +3,11 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { redis } from '../lib/redis';
 import { payoutQueue } from '../lib/queues';
+import {
+  sendTransferConfirmedEmail,
+  sendTransferSuccessEmail,
+  sendTransferFailedEmail,
+} from '../lib/email';
 
 const WEBHOOK_SECRET = process.env.FEDAPAY_WEBHOOK_SECRET;
 
@@ -77,6 +82,7 @@ const processEvent = async (eventType: string, entity: any) => {
     case 'transaction.approved': {
       const tx = await prisma.transaction.findFirst({
         where: { fedapayTransactionId: String(entity.id) },
+        include: { user: true, beneficiary: true },
       });
       if (!tx) {
         console.warn(`[WEBHOOK] Tx introuvable pour fedaId=${entity.id}`);
@@ -92,6 +98,16 @@ const processEvent = async (eventType: string, entity: any) => {
         data: { status: 'PAYMENT_CONFIRMED' },
       });
       console.log(`[WEBHOOK] ✅ ${tx.id} → PAYMENT_CONFIRMED`);
+
+      // ✅ Email : "paiement reçu, décaissement en cours"
+      sendTransferConfirmedEmail(
+        tx.user.email,
+        tx.user.firstName,
+        tx.reference,
+        tx.amountEur.toString(),
+        tx.amountXof.toString(),
+        `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`
+      ).catch((err) => console.error('[EMAIL CONFIRMED]', err.message));
 
       await payoutQueue.add(
         'payout',
@@ -109,6 +125,14 @@ const processEvent = async (eventType: string, entity: any) => {
 
     case 'transaction.declined':
     case 'transaction.canceled': {
+      const tx = await prisma.transaction.findFirst({
+        where: {
+          fedapayTransactionId: String(entity.id),
+          status: 'PENDING_PAYMENT',
+        },
+        include: { user: true },
+      });
+
       await prisma.transaction.updateMany({
         where: {
           fedapayTransactionId: String(entity.id),
@@ -117,10 +141,29 @@ const processEvent = async (eventType: string, entity: any) => {
         data: { status: 'FAILED' },
       });
       console.log(`[WEBHOOK] ❌ Transaction ${entity.id} → FAILED`);
+
+      // ✅ Email : "paiement refusé"
+      if (tx) {
+        sendTransferFailedEmail(
+          tx.user.email,
+          tx.user.firstName,
+          tx.reference,
+          tx.amountEur.toString(),
+          'Le paiement par carte a été refusé ou annulé.'
+        ).catch((err) => console.error('[EMAIL DECLINED]', err.message));
+      }
       break;
     }
 
     case 'payout.sent': {
+      const tx = await prisma.transaction.findFirst({
+        where: {
+          fedapayPayoutId: String(entity.id),
+          status: 'PAYOUT_IN_PROGRESS',
+        },
+        include: { user: true, beneficiary: true },
+      });
+
       await prisma.transaction.updateMany({
         where: {
           fedapayPayoutId: String(entity.id),
@@ -129,11 +172,31 @@ const processEvent = async (eventType: string, entity: any) => {
         data: { status: 'SUCCESS' },
       });
       console.log(`[WEBHOOK] 🎉 Payout ${entity.id} → SUCCESS`);
+
+      // ✅ Email : "transfert livré"
+      if (tx) {
+        sendTransferSuccessEmail(
+          tx.user.email,
+          tx.user.firstName,
+          tx.reference,
+          tx.amountXof.toString(),
+          `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`,
+          tx.beneficiary.phone
+        ).catch((err) => console.error('[EMAIL SUCCESS]', err.message));
+      }
       break;
     }
 
     case 'payout.failed':
     case 'payout.canceled': {
+      const tx = await prisma.transaction.findFirst({
+        where: {
+          fedapayPayoutId: String(entity.id),
+          status: { in: ['PAYOUT_IN_PROGRESS', 'PROCESSING'] },
+        },
+        include: { user: true, beneficiary: true },
+      });
+
       await prisma.transaction.updateMany({
         where: {
           fedapayPayoutId: String(entity.id),
@@ -142,6 +205,17 @@ const processEvent = async (eventType: string, entity: any) => {
         data: { status: 'FAILED' },
       });
       console.log(`[WEBHOOK] ⚠️ Payout ${entity.id} → FAILED`);
+
+      // ✅ Email : "transfert échoué, remboursement en cours"
+      if (tx) {
+        sendTransferFailedEmail(
+          tx.user.email,
+          tx.user.firstName,
+          tx.reference,
+          tx.amountEur.toString(),
+          `Le bénéficiaire ${tx.beneficiary.firstName} ${tx.beneficiary.lastName} n'a pas pu recevoir les fonds (numéro invalide ou opérateur indisponible).`
+        ).catch((err) => console.error('[EMAIL FAILED]', err.message));
+      }
       break;
     }
 

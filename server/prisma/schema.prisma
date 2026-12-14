@@ -60,14 +60,21 @@ model User {
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
 
+  // ===== KYC =====
   kycStatus           KycStatus @default(NOT_SUBMITTED)
+  kycSubmittedAt      DateTime?
+  dateOfBirth         DateTime?
+  address             String?
+  city                String?
+  postalCode          String?
+  country             String?   @default("FR")
 
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
   beneficiaries       Beneficiary[]
   transactions        Transaction[]
-  kycDocuments  KycDocument[]
+  kycDocuments        KycDocument[]
 }
 
 

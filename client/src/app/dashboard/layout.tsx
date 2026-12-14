@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
   Send,
@@ -12,8 +11,6 @@ import {
   Settings,
   LogOut,
   Loader2,
-  Menu,
-  X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -37,10 +34,8 @@ const NAV = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const prefersReducedMotion = useReducedMotion();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     api.get('/auth/me')
@@ -53,26 +48,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .catch(() => router.push('/login?from=/dashboard'))
       .finally(() => setLoading(false));
   }, [router, pathname]);
-
-  // Ferme le drawer quand on change de page
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  // Body scroll lock + Escape pour fermer le drawer mobile
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [mobileOpen]);
 
   const handleLogout = async () => {
     await api.post('/auth/logout').catch(() => {});
@@ -89,7 +64,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!user) return null;
 
-  // Composant réutilisable : contenu de la nav (utilisé dans sidebar desktop ET drawer mobile)
+  // Nav desktop (avec labels)
   const NavContent = () => (
     <nav className="flex-1 space-y-1 px-3 py-6">
       {NAV.map((item) => {
@@ -125,7 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </nav>
   );
 
-  // Footer user (info + logout) — réutilisé desktop et mobile
+  // Footer desktop (infos user + logout)
   const UserFooter = () => (
     <div className="border-t border-border p-4">
       <div className="mb-3">
@@ -158,74 +133,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-background">
-      {/* ===== Header mobile ===== */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur lg:hidden">
+      {/* ===== Header mobile (minimaliste) ===== */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-lg lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <Link href="/" className="text-[14px] font-bold tracking-[0.08em]">
             BENELYO
           </Link>
-          <button
-            type="button"
-            aria-label="Ouvrir le menu"
-            onClick={() => setMobileOpen(true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-1 text-foreground hover:bg-surface-2 transition-colors"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          {user.kycStatus !== 'APPROVED' ? (
+            <Link
+              href="/kyc"
+              className="rounded-full bg-warning/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-warning"
+            >
+              KYC requis
+            </Link>
+          ) : (
+            <span className="text-[12px] text-muted">{user.firstName}</span>
+          )}
         </div>
       </header>
 
-      {/* ===== Drawer mobile ===== */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
-              aria-hidden="true"
-            />
-
-            {/* Panel */}
-            <motion.aside
-              key="panel"
-              initial={prefersReducedMotion ? { x: 0 } : { x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={prefersReducedMotion ? { x: '-100%' } : { x: '-100%' }}
-              transition={{
-                duration: prefersReducedMotion ? 0 : 0.3,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col bg-background border-r border-border lg:hidden"
-            >
-              <div className="flex h-14 items-center justify-between px-5 border-b border-border">
-                <Link href="/" className="text-[15px] font-bold tracking-[0.08em]">
-                  BENELYO
-                </Link>
-                <button
-                  type="button"
-                  aria-label="Fermer le menu"
-                  onClick={() => setMobileOpen(false)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-surface-1 hover:text-foreground"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <NavContent />
-              <UserFooter />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
       <div className="flex">
-        {/* ===== Sidebar desktop ===== */}
+        {/* ===== Sidebar desktop (inchangée) ===== */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:h-screen lg:sticky lg:top-0">
           <div className="flex h-16 items-center px-6 border-b border-border">
             <Link href="/" className="text-[15px] font-bold tracking-[0.08em]">
@@ -237,9 +165,52 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <UserFooter />
         </aside>
 
-        {/* ===== Contenu ===== */}
-        <main className="flex-1 min-w-0">{children}</main>
+        {/* ===== Main content — aéré sur desktop ===== */}
+        <main className="flex-1 min-w-0 pb-20 lg:pb-0">
+          <div className="mx-auto w-full max-w-[1280px]">
+            {children}
+          </div>
+        </main>
       </div>
+
+      {/* ===== Bottom navigation mobile (icônes uniquement) ===== */}
+      <nav
+        aria-label="Navigation principale"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <div className="flex h-16 items-center justify-around">
+          {NAV.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              pathname === item.href ||
+              (item.href !== '/dashboard' && pathname.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'flex h-full flex-1 flex-col items-center justify-center transition-colors',
+                  isActive ? 'text-accent' : 'text-muted-2 active:text-muted'
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200',
+                    isActive && 'bg-accent/10'
+                  )}
+                >
+                  <Icon
+                    className="h-[18px] w-[18px]"
+                    strokeWidth={isActive ? 2.2 : 1.8}
+                  />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

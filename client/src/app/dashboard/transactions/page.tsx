@@ -110,7 +110,7 @@ export default function TransactionsPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="px-4 py-8 md:px-8 lg:px-10">
+      <div className="px-6 py-10 md:px-10 lg:px-14 lg:py-16">
         <div className="mb-8">
           <h1 className="text-[28px] font-semibold tracking-[-0.03em] md:text-[32px]">
             Historique

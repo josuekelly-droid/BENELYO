@@ -87,7 +87,7 @@ export default function BeneficiariesPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="px-4 py-8 md:px-8 lg:px-10">
+      <div className="px-6 py-10 md:px-10 lg:px-14 lg:py-16">
         {/* Header */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>

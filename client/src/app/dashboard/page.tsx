@@ -79,7 +79,7 @@ export default function DashboardPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="px-4 py-8 md:px-8 lg:px-10">
+      <div className="px-6 py-10 md:px-10 lg:px-14 lg:py-16">
         {/* Header */}
         <motion.div
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}

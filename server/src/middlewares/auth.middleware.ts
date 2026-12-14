@@ -6,7 +6,11 @@ export interface AuthRequest extends Request {
   user?: { userId: string; role: string; jti: string };
 }
 
-export const requireAuth = async (req: AuthRequest, _res: Response, next: NextFunction) => {
+export const requireAuth = async (
+  req: AuthRequest,
+  _res: Response,
+  next: NextFunction
+) => {
   try {
     const token = req.cookies?.token;
     if (!token) throw new AppError('Non authentifié', 401);
@@ -17,7 +21,13 @@ export const requireAuth = async (req: AuthRequest, _res: Response, next: NextFu
 
     req.user = payload;
     next();
-  } catch (err) {
+  } catch (err: any) {
+    // ✅ Si c'est déjà une AppError (Non authentifié, Session expirée...),
+    // on la laisse passer telle quelle au errorHandler
+    if (err instanceof AppError) {
+      return next(err);
+    }
+    // Sinon (jwt expired, jwt malformed, jwt invalid...) → Token invalide
     next(new AppError('Token invalide', 401));
   }
 };

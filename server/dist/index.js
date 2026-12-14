@@ -49,6 +49,7 @@ const beneficiary_routes_1 = __importDefault(require("./routes/beneficiary.route
 const transaction_routes_1 = __importDefault(require("./routes/transaction.routes"));
 const webhook_routes_1 = __importDefault(require("./routes/webhook.routes"));
 const settings_routes_1 = __importDefault(require("./routes/settings.routes"));
+const kyc_routes_1 = __importDefault(require("./routes/kyc.routes"));
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5000;
 // ✅ CRITIQUE : Railway (et la plupart des PaaS) utilise un reverse proxy
@@ -105,6 +106,7 @@ app.use('/api/beneficiaries', beneficiary_routes_1.default);
 app.use('/api/transactions', transaction_routes_1.default);
 app.use('/api/webhooks', webhook_routes_1.default);
 app.use('/api/settings', settings_routes_1.default);
+app.use('/api/kyc', kyc_routes_1.default);
 // --- Gestion d'erreurs globale (TOUJOURS en dernier) ---
 app.use(error_middleware_1.errorHandler);
 // --- Démarrage ---

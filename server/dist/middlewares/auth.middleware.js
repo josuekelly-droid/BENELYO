@@ -16,6 +16,12 @@ const requireAuth = async (req, _res, next) => {
         next();
     }
     catch (err) {
+        // ✅ Si c'est déjà une AppError (Non authentifié, Session expirée...),
+        // on la laisse passer telle quelle au errorHandler
+        if (err instanceof errors_1.AppError) {
+            return next(err);
+        }
+        // Sinon (jwt expired, jwt malformed, jwt invalid...) → Token invalide
         next(new errors_1.AppError('Token invalide', 401));
     }
 };

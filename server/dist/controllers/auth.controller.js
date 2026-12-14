@@ -120,6 +120,7 @@ const login = async (req, res, next) => {
                 email: user.email,
                 firstName: user.firstName,
                 role: user.role,
+                kycStatus: user.kycStatus,
             },
         });
     }

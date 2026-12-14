@@ -17,8 +17,9 @@ export function FileDropzone({ type, label, onUploadedAction }: Props) {
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleUpload = async (file: File) => {
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Fichier trop lourd (max 5 Mo)');
+    // ✅ Limite passée à 10 Mo (aligné sur le backend)
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg('Fichier trop lourd (max 10 Mo)');
       setStatus('error');
       return;
     }
@@ -39,7 +40,18 @@ export function FileDropzone({ type, label, onUploadedAction }: Props) {
       onUploadedAction(data.data.id);
     } catch (err: any) {
       setStatus('error');
-      setErrorMsg(err.response?.data?.message || 'Erreur lors de l’envoi');
+      // ✅ Récupère le message précis renvoyé par le backend
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        'Erreur lors de l’envoi';
+      setErrorMsg(msg);
+      
+      // ✅ Log de debug dans la console navigateur (F12)
+      console.error('[UPLOAD ERROR]', {
+        status: err.response?.status,
+        data: err.response?.data,
+      });
     }
   };
 
@@ -69,15 +81,17 @@ export function FileDropzone({ type, label, onUploadedAction }: Props) {
         }`}
       >
         <div className="flex items-center gap-3">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${
-            status === 'done' ? 'bg-success/20 text-success' : 'bg-surface-2 text-muted'
-          }`}>
+          <div
+            className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+              status === 'done' ? 'bg-success/20 text-success' : 'bg-surface-2 text-muted'
+            }`}
+          >
             {status === 'done' ? <Check className="h-5 w-5" /> : <UploadCloud className="h-5 w-5" />}
           </div>
           <div>
             <p className="text-[14px] font-medium text-foreground">{label}</p>
             <p className="text-[12px] text-muted-2">
-              {status === 'done' ? fileName : 'JPEG, PNG ou PDF (max 5 Mo)'}
+              {status === 'done' ? fileName : 'JPEG, PNG ou PDF (max 10 Mo)'}
             </p>
           </div>
         </div>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSimulation } from '@/hooks/useSimulation';
 
@@ -21,7 +21,6 @@ export function Simulator() {
   const isInvalid =
     !Number.isFinite(parsedAmount) || isBelowMin || isAboveMax;
 
-  // On n'appelle le backend QUE si le montant est valide
   const { data: simulation, loading, error } = useSimulation(
     isInvalid ? null : parsedAmount
   );
@@ -34,7 +33,6 @@ export function Simulator() {
   const formatXof = (val: string | number) =>
     Math.round(Number(val)).toLocaleString('fr-FR');
 
-  // URL de redirection avec contexte préservé
   const registerHref = `/register?amount=${parsedAmount || 0}&operator=${operator.replace(' ', '_')}`;
 
   return (
@@ -77,7 +75,7 @@ export function Simulator() {
         </span>
       </div>
 
-      {/* Message d'erreur (validation locale) */}
+      {/* Message d'erreur */}
       {isInvalid && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
         <p id="sim-error" className="mt-2 text-[12px] text-danger">
           {isBelowMin && `Minimum ${MIN_AMOUNT} € par transfert`}
@@ -167,7 +165,29 @@ export function Simulator() {
         </div>
       </div>
 
-      {/* CTA — désactivé si invalide */}
+      {/* ✅ NOUVEAU — Transparence FedaPay */}
+      {simulation && !loading && !error && (
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-border bg-background px-3.5 py-2.5">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-2" />
+          <div className="flex-1 space-y-1 text-[11px] leading-snug text-muted">
+            <p>
+              Sur la page de paiement FedaPay, vous verrez{' '}
+              <span className="font-mono font-semibold text-foreground">
+                {formatXof(simulation.grossAmountXof)} XOF
+              </span>{' '}
+              <span className="text-muted-2">
+                (+ frais carte affichés par FedaPay)
+              </span>
+              .
+            </p>
+            <p className="text-[10px] text-muted-2">
+              Le taux de change et les frais carte sont affichés avant validation — aucun frais caché.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* CTA */}
       <Link
         href={isInvalid ? '#' : registerHref}
         aria-disabled={isInvalid}
@@ -186,7 +206,6 @@ export function Simulator() {
   );
 }
 
-// Petit shimmer pour les valeurs en chargement
 function Shimmer() {
   return (
     <span className="inline-block h-3 w-16 animate-pulse rounded bg-surface-3" />

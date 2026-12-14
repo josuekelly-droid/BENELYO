@@ -8,6 +8,7 @@ export type Simulation = {
   commissionEur: string;
   netAmountEur: string;
   exchangeRate: string;
+  grossAmountXof: string;
   amountXof: string;
 };
 

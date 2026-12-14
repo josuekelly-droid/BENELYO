@@ -33,6 +33,7 @@ export const simulateTransfer = async (
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
+        grossAmountXof: amounts.grossAmountXof.toString(),
         amountXof: amounts.amountXof.toString(),
       },
     });

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
+import { DashboardCharts } from '@/components/dashboard/DashboardCharts';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -161,10 +162,17 @@ export default function DashboardPage() {
           ))}
         </div>
 
+        {/* ✅ Charts temps réel — AJOUTÉ ICI */}
+        <DashboardCharts />
+
         {/* Actions rapides */}
         <div className="grid gap-3 md:grid-cols-2 mb-8">
           <Link href="/dashboard/transfer">
-            <Button size="lg" className="w-full rounded-xl justify-between" disabled={user.kycStatus !== 'APPROVED'}>
+            <Button
+              size="lg"
+              className="w-full rounded-xl justify-between"
+              disabled={user.kycStatus !== 'APPROVED'}
+            >
               <span className="flex items-center gap-2">
                 <Send className="h-4 w-4" />
                 Nouveau transfert

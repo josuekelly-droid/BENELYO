@@ -1,7 +1,7 @@
 "use strict";
 // Envoi d'emails via l'API HTTP de Brevo (port 443)
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendPasswordResetEmail = exports.sendVerificationEmail = void 0;
+exports.sendTransferFailedEmail = exports.sendTransferSuccessEmail = exports.sendTransferConfirmedEmail = exports.sendPasswordResetEmail = exports.sendVerificationEmail = void 0;
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 const BREVO_API_KEY = process.env.BREVO_API_KEY;
 // ✅ On nettoie EMAIL_FROM pour gérer les deux formats :
@@ -94,4 +94,85 @@ const sendPasswordResetEmail = async (to, firstName, token) => {
     `));
 };
 exports.sendPasswordResetEmail = sendPasswordResetEmail;
+// ===== TRANSFERT CONFIRMÉ (paiement reçu) =====
+const sendTransferConfirmedEmail = async (to, firstName, reference, amountEur, amountXof, beneficiaryName) => {
+    const url = `${FRONTEND_URL}/dashboard/transactions`;
+    await sendViaBrevo(to, `Paiement reçu — Transfert #${reference.slice(0, 8)}`, BASE_HTML(`
+      <h1 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 16px;">Bonjour ${firstName},</h1>
+      <p style="color:#52525b;line-height:1.6;margin:0 0 16px;">
+        Votre paiement a bien été reçu. Nous procédons au décaissement vers <strong>${beneficiaryName}</strong>.
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin:24px 0;background:#f7f7f8;border-radius:12px;padding:16px;">
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;">Montant envoyé</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:600;">${amountEur} €</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;border-top:1px solid #e5e7eb;">Bénéficiaire reçoit</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:600;border-top:1px solid #e5e7eb;">${amountXof} XOF</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;border-top:1px solid #e5e7eb;">Référence</td>
+          <td style="padding:12px 16px;text-align:right;font-family:monospace;font-size:12px;border-top:1px solid #e5e7eb;">${reference.slice(0, 8)}</td>
+        </tr>
+      </table>
+      <p style="color:#52525b;line-height:1.6;margin:16px 0;">
+        Le décaissement est en cours. Vous recevrez un nouvel email dès que le bénéficiaire aura reçu les fonds.
+      </p>
+      ${BUTTON_HTML(url, 'Suivre mon transfert')}
+    `));
+};
+exports.sendTransferConfirmedEmail = sendTransferConfirmedEmail;
+// ===== TRANSFERT RÉUSSI (fonds reçus par bénéficiaire) =====
+const sendTransferSuccessEmail = async (to, firstName, reference, amountXof, beneficiaryName, beneficiaryPhone) => {
+    const url = `${FRONTEND_URL}/dashboard/transactions`;
+    await sendViaBrevo(to, `Transfert livré — #${reference.slice(0, 8)}`, BASE_HTML(`
+      <h1 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 16px;">Transfert livré ✅</h1>
+      <p style="color:#52525b;line-height:1.6;margin:0 0 16px;">
+        Bonne nouvelle ${firstName} — les fonds ont bien été reçus par votre bénéficiaire.
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin:24px 0;background:#f0fdf4;border-radius:12px;padding:16px;">
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;">Bénéficiaire</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:600;">${beneficiaryName}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;border-top:1px solid #d1fae5;">Numéro</td>
+          <td style="padding:12px 16px;text-align:right;font-family:monospace;border-top:1px solid #d1fae5;">${beneficiaryPhone}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;color:#52525b;font-size:13px;border-top:1px solid #d1fae5;">Montant reçu</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:700;color:#166534;border-top:1px solid #d1fae5;">${amountXof} XOF</td>
+        </tr>
+      </table>
+      ${BUTTON_HTML(url, 'Voir le reçu')}
+    `));
+};
+exports.sendTransferSuccessEmail = sendTransferSuccessEmail;
+// ===== TRANSFERT ÉCHOUÉ (payout impossible) =====
+const sendTransferFailedEmail = async (to, firstName, reference, amountEur, reason) => {
+    const url = `${FRONTEND_URL}/dashboard/transactions`;
+    await sendViaBrevo(to, `Transfert échoué — #${reference.slice(0, 8)}`, BASE_HTML(`
+      <h1 style="font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 16px;">Transfert interrompu</h1>
+      <p style="color:#52525b;line-height:1.6;margin:0 0 16px;">
+        Bonjour ${firstName}, votre transfert <strong>#${reference.slice(0, 8)}</strong> n'a pas pu aboutir.
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin:24px 0;background:#fef2f2;border-radius:12px;padding:16px;">
+        <tr>
+          <td style="padding:12px 16px;color:#991b1b;font-size:13px;">Raison</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:600;color:#991b1b;">${reason}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;color:#991b1b;font-size:13px;border-top:1px solid #fecaca;">Montant à rembourser</td>
+          <td style="padding:12px 16px;text-align:right;font-weight:700;color:#991b1b;border-top:1px solid #fecaca;">${amountEur} €</td>
+        </tr>
+      </table>
+      <p style="color:#52525b;line-height:1.6;margin:16px 0;">
+        Le remboursement sera traité sous 3 à 5 jours ouvrés ou + sur votre carte bancaire.
+        Contactez notre support si vous ne voyez rien d'ici là.
+      </p>
+      ${BUTTON_HTML(url, 'Voir la transaction')}
+    `));
+};
+exports.sendTransferFailedEmail = sendTransferFailedEmail;
 //# sourceMappingURL=email.js.map

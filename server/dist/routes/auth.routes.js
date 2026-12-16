@@ -5,6 +5,7 @@ const express_rate_limit_1 = require("express-rate-limit");
 const antibot_middleware_1 = require("../middlewares/antibot.middleware");
 const auth_middleware_1 = require("../middlewares/auth.middleware");
 const auth_controller_1 = require("../controllers/auth.controller");
+const auth_controller_2 = require("../controllers/auth.controller");
 const router = (0, express_1.Router)();
 const strictLimiter = (0, express_rate_limit_1.rateLimit)({
     windowMs: 15 * 60 * 1000,
@@ -26,5 +27,7 @@ router.get('/me', auth_middleware_1.requireAuth, auth_controller_1.me);
 router.get('/verify-email/:token', auth_controller_1.verifyEmail);
 router.post('/forgot-password', resetLimiter, auth_controller_1.forgotPassword);
 router.post('/reset-password', strictLimiter, auth_controller_1.resetPassword);
+router.patch('/profile', auth_middleware_1.requireAuth, auth_controller_2.updateProfile);
+router.post('/change-password', auth_middleware_1.requireAuth, auth_controller_2.changePassword);
 exports.default = router;
 //# sourceMappingURL=auth.routes.js.map

@@ -25,6 +25,7 @@ const simulateTransfer = async (req, res, next) => {
                 commissionEur: amounts.commissionEur.toString(),
                 netAmountEur: amounts.netAmountEur.toString(),
                 exchangeRate: amounts.exchangeRate.toString(),
+                grossAmountXof: amounts.grossAmountXof.toString(),
                 amountXof: amounts.amountXof.toString(),
             },
         });

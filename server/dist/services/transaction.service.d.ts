@@ -4,6 +4,7 @@ export declare const computeAmounts: (amountEurInput: number) => Promise<{
     commissionEur: Prisma.Decimal;
     netAmountEur: Prisma.Decimal;
     exchangeRate: Prisma.Decimal;
+    grossAmountXof: Prisma.Decimal;
     amountXof: Prisma.Decimal;
 }>;
 export declare const createTransfer: (userId: string, beneficiaryId: string, amountEurInput: number) => Promise<{
@@ -15,6 +16,7 @@ export declare const createTransfer: (userId: string, beneficiaryId: string, amo
         commissionEur: string;
         netAmountEur: string;
         exchangeRate: string;
+        grossAmountXof: string;
         amountXof: string;
     };
 }>;

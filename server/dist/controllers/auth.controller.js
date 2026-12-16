@@ -3,14 +3,16 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.resetPassword = exports.forgotPassword = exports.verifyEmail = exports.me = exports.logout = exports.login = exports.register = void 0;
+exports.changePassword = exports.updateProfile = exports.resetPassword = exports.forgotPassword = exports.verifyEmail = exports.me = exports.logout = exports.login = exports.register = void 0;
 const crypto_1 = __importDefault(require("crypto"));
+const zod_1 = require("zod"); // ✅ AJOUTÉ — manquait pour updateProfile/changePassword
 const prisma_1 = require("../lib/prisma");
 const password_1 = require("../utils/password");
 const jwt_1 = require("../utils/jwt");
 const errors_1 = require("../utils/errors");
 const auth_validator_1 = require("../validators/auth.validator");
 const email_1 = require("../lib/email");
+const redis_1 = require("../lib/redis");
 const isProd = process.env.NODE_ENV === 'production';
 const COOKIE_OPTIONS = {
     httpOnly: true,
@@ -93,7 +95,6 @@ const login = async (req, res, next) => {
             });
         }
         if (!user.isVerified) {
-            // Renvoie un nouvel email de vérification
             const verifyToken = crypto_1.default.randomBytes(32).toString('hex');
             await prisma_1.prisma.user.update({
                 where: { id: user.id },
@@ -205,7 +206,6 @@ const forgotPassword = async (req, res, next) => {
     try {
         const { email } = auth_validator_1.forgotPasswordSchema.parse(req.body);
         const user = await prisma_1.prisma.user.findUnique({ where: { email } });
-        // Réponse identique même si l'email n'existe pas (anti-enumeration)
         if (!user) {
             return res.json({
                 success: true,
@@ -265,4 +265,95 @@ const resetPassword = async (req, res, next) => {
     }
 };
 exports.resetPassword = resetPassword;
+// ===== METTRE À JOUR LE PROFIL =====
+const updateProfile = async (req, res, next) => {
+    try {
+        const data = zod_1.z
+            .object({
+            firstName: zod_1.z.string().min(2).max(50),
+            lastName: zod_1.z.string().min(2).max(50),
+            phone: zod_1.z
+                .string()
+                .transform((v) => v.replace(/[\s\-\(\)\.]/g, ''))
+                .pipe(zod_1.z.string().regex(/^\+?[0-9]{8,15}$/, 'Numéro invalide')),
+        })
+            .parse(req.body);
+        const user = await prisma_1.prisma.user.update({
+            where: { id: req.user.userId },
+            data,
+            select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                role: true,
+                kycStatus: true,
+            },
+        });
+        res.json({ success: true, data: user });
+    }
+    catch (err) {
+        next(err);
+    }
+};
+exports.updateProfile = updateProfile;
+// ===== CHANGER LE MOT DE PASSE =====
+const changePassword = async (req, res, next) => {
+    try {
+        const data = zod_1.z
+            .object({
+            currentPassword: zod_1.z.string().min(1, 'Mot de passe actuel requis'),
+            newPassword: zod_1.z
+                .string()
+                .min(8, 'Minimum 8 caractères')
+                .regex(/[A-Z]/, 'Doit contenir une majuscule')
+                .regex(/[a-z]/, 'Doit contenir une minuscule')
+                .regex(/[0-9]/, 'Doit contenir un chiffre'),
+        })
+            .parse(req.body);
+        const user = await prisma_1.prisma.user.findUnique({
+            where: { id: req.user.userId },
+        });
+        if (!user)
+            throw new errors_1.AppError('Utilisateur introuvable', 404);
+        const valid = await (0, password_1.comparePassword)(data.currentPassword, user.password);
+        if (!valid)
+            throw new errors_1.AppError('Mot de passe actuel incorrect', 401);
+        const hashed = await (0, password_1.hashPassword)(data.newPassword);
+        await prisma_1.prisma.user.update({
+            where: { id: user.id },
+            data: { password: hashed },
+        });
+        // ✅ Révocation de toutes les sessions avec SCAN (non-bloquant)
+        // redis.keys() est à éviter en prod car il bloque Redis sur de gros volumes
+        let cursor = '0';
+        do {
+            const result = await redis_1.redis.scan(cursor, {
+                MATCH: 'session:*',
+                COUNT: 100,
+            });
+            cursor = result.cursor;
+            if (result.keys.length > 0) {
+                const userSessions = await Promise.all(result.keys.map(async (k) => ({
+                    key: k,
+                    val: await redis_1.redis.get(k),
+                })));
+                const toDelete = userSessions
+                    .filter((s) => s.val === user.id)
+                    .map((s) => s.key);
+                if (toDelete.length > 0)
+                    await redis_1.redis.del(toDelete);
+            }
+        } while (cursor !== '0');
+        res.json({
+            success: true,
+            message: 'Mot de passe modifié. Reconnectez-vous.',
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+};
+exports.changePassword = changePassword;
 //# sourceMappingURL=auth.controller.js.map

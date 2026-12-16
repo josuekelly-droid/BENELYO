@@ -11,18 +11,56 @@ import {
 
 const WEBHOOK_SECRET = process.env.FEDAPAY_WEBHOOK_SECRET;
 
-// 🔒 Vérification signature HMAC-SHA256 (Zero Trust)
-const verifySignature = (rawBody: string, signature: string): boolean => {
+// 🔒 Vérification signature HMAC-SHA256 — supporte 2 formats
+// Format 1 (FedaPay standard) : "t=<timestamp>,s=<signature>"
+// Format 2 (fallback) : signature hex brute sur rawBody
+const verifySignature = (rawBody: string, signatureHeader: string): boolean => {
   if (!WEBHOOK_SECRET) {
     console.error('[WEBHOOK] FEDAPAY_WEBHOOK_SECRET manquant');
     return false;
   }
+
+  // ✅ Format 1 : t=<timestamp>,s=<signature>
+  const match = signatureHeader.match(/t=([^,]+),s=([^,]+)/);
+  if (match) {
+    const [, timestamp, signature] = match;
+
+    // Replay protection : rejeter si timestamp > 5 min
+    const ts = parseInt(timestamp, 10);
+    const now = Math.floor(Date.now() / 1000);
+    if (Number.isNaN(ts) || Math.abs(now - ts) > 300) {
+      console.warn('[WEBHOOK] Timestamp invalide ou trop ancien:', timestamp);
+      return false;
+    }
+
+    // ✅ Le payload signé est "timestamp.rawBody"
+    const signedPayload = `${timestamp}.${rawBody}`;
+    const expected = crypto
+      .createHmac('sha256', WEBHOOK_SECRET)
+      .update(signedPayload)
+      .digest('hex');
+
+    try {
+      return crypto.timingSafeEqual(
+        Buffer.from(signature),
+        Buffer.from(expected)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // ✅ Format 2 : signature hex brute sur rawBody
   const expected = crypto
     .createHmac('sha256', WEBHOOK_SECRET)
     .update(rawBody)
     .digest('hex');
+
   try {
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    return crypto.timingSafeEqual(
+      Buffer.from(signatureHeader),
+      Buffer.from(expected)
+    );
   } catch {
     return false;
   }
@@ -42,7 +80,11 @@ export const fedapayWebhook = async (
 
     const rawBody = (req as any).rawBody;
     if (!rawBody || !verifySignature(rawBody, signature)) {
-      console.warn('[WEBHOOK] Invalid signature');
+      // ✅ Log le header reçu pour debug (tronqué pour ne pas exposer le secret)
+      console.warn(
+        '[WEBHOOK] Invalid signature. Header reçu:',
+        signature.slice(0, 30) + '...'
+      );
       return res.status(401).json({ error: 'Invalid signature' });
     }
 
@@ -99,7 +141,6 @@ const processEvent = async (eventType: string, entity: any) => {
       });
       console.log(`[WEBHOOK] ✅ ${tx.id} → PAYMENT_CONFIRMED`);
 
-      // ✅ Email : "paiement reçu, décaissement en cours"
       sendTransferConfirmedEmail(
         tx.user.email,
         tx.user.firstName,
@@ -142,7 +183,6 @@ const processEvent = async (eventType: string, entity: any) => {
       });
       console.log(`[WEBHOOK] ❌ Transaction ${entity.id} → FAILED`);
 
-      // ✅ Email : "paiement refusé"
       if (tx) {
         sendTransferFailedEmail(
           tx.user.email,
@@ -173,7 +213,6 @@ const processEvent = async (eventType: string, entity: any) => {
       });
       console.log(`[WEBHOOK] 🎉 Payout ${entity.id} → SUCCESS`);
 
-      // ✅ Email : "transfert livré"
       if (tx) {
         sendTransferSuccessEmail(
           tx.user.email,
@@ -206,7 +245,6 @@ const processEvent = async (eventType: string, entity: any) => {
       });
       console.log(`[WEBHOOK] ⚠️ Payout ${entity.id} → FAILED`);
 
-      // ✅ Email : "transfert échoué, remboursement en cours"
       if (tx) {
         sendTransferFailedEmail(
           tx.user.email,

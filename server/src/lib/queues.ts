@@ -26,6 +26,10 @@ connection.on('ready', () => {
 
 export const payoutQueue = new Queue('payout-queue', { connection });
 
+payoutQueue.on('error', (err) => {
+  console.error('[PAYOUT QUEUE] Erreur:', err.message);
+});
+
 // Client REST FedaPay direct pour les payouts
 const FEDAPAY_API_URL = 'https://api.fedapay.com/v1';
 
@@ -130,8 +134,19 @@ export const payoutWorker = new Worker(
       throw err;
     }
   },
-  { connection, concurrency: 3 }
+  {
+    connection,
+    concurrency: 3,
+    // ✅ RÉDUIT DRASTIQUEMENT LES COMMANDES REDIS AU REPOS
+    drainDelay: 30,            // 1 requête toutes les 30s au lieu de 5s (défaut)
+    stalledInterval: 120_000,  // vérif des jobs bloqués toutes les 2 min au lieu de 30s
+    lockDuration: 60_000,      // 60s pour éviter qu'un payout lent soit marqué "stalled"
+  }
 );
+
+payoutWorker.on('error', (err) => {
+  console.error('[PAYOUT WORKER] Erreur Redis:', err.message);
+});
 
 payoutWorker.on('failed', (job, err) => {
   console.error(
@@ -144,4 +159,4 @@ payoutWorker.on('completed', (job) => {
   console.log(`[PAYOUT WORKER] Job ${job.id} terminé`);
 });
 
-console.log('[BULLMQ] Payout queue & worker démarrés');
+console.log('[BULLMQ] Payout queue & worker démarrés (drainDelay=30s, stalled=120s)');

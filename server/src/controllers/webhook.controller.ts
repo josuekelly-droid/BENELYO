@@ -1,263 +1,260 @@
-import { Request, Response, NextFunction } from 'express';
-import crypto from 'crypto';
+import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { redis } from '../lib/redis';
 import { payoutQueue } from '../lib/queues';
+import { checkCinetPayPayment } from '../lib/cinetpay';
 import {
   sendTransferConfirmedEmail,
   sendTransferSuccessEmail,
   sendTransferFailedEmail,
 } from '../lib/email';
 
-const WEBHOOK_SECRET = process.env.FEDAPAY_WEBHOOK_SECRET;
-
-// 🔒 Vérification signature HMAC-SHA256 — supporte 2 formats
-// Format 1 (FedaPay standard) : "t=<timestamp>,s=<signature>"
-// Format 2 (fallback) : signature hex brute sur rawBody
-const verifySignature = (rawBody: string, signatureHeader: string): boolean => {
-  if (!WEBHOOK_SECRET) {
-    console.error('[WEBHOOK] FEDAPAY_WEBHOOK_SECRET manquant');
-    return false;
-  }
-
-  // ✅ Format 1 : t=<timestamp>,s=<signature>
-  const match = signatureHeader.match(/t=([^,]+),s=([^,]+)/);
-  if (match) {
-    const [, timestamp, signature] = match;
-
-    // Replay protection : rejeter si timestamp > 5 min
-    const ts = parseInt(timestamp, 10);
-    const now = Math.floor(Date.now() / 1000);
-    if (Number.isNaN(ts) || Math.abs(now - ts) > 300) {
-      console.warn('[WEBHOOK] Timestamp invalide ou trop ancien:', timestamp);
-      return false;
-    }
-
-    // ✅ Le payload signé est "timestamp.rawBody"
-    const signedPayload = `${timestamp}.${rawBody}`;
-    const expected = crypto
-      .createHmac('sha256', WEBHOOK_SECRET)
-      .update(signedPayload)
-      .digest('hex');
-
-    try {
-      return crypto.timingSafeEqual(
-        Buffer.from(signature),
-        Buffer.from(expected)
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  // ✅ Format 2 : signature hex brute sur rawBody
-  const expected = crypto
-    .createHmac('sha256', WEBHOOK_SECRET)
-    .update(rawBody)
-    .digest('hex');
-
+// ============================================================================
+// WEBHOOK PAYIN — Notification de paiement carte reçue
+// ============================================================================
+// CinetPay n'utilise pas de signature HMAC. À la place, on fait confiance
+// au payload uniquement pour identifier la transaction (cpm_trans_id), PUIS
+// on appelle l'API CinetPay (/payment/check) pour vérifier le statut réel.
+// Pattern "trust but verify".
+// ============================================================================
+export const cinetpayWebhook = async (req: Request, res: Response) => {
   try {
-    return crypto.timingSafeEqual(
-      Buffer.from(signatureHeader),
-      Buffer.from(expected)
+    const payload = req.body || {};
+
+    // Sanity check : le site_id doit correspondre au nôtre
+    const siteId = payload.cpm_site_id;
+    if (
+      siteId &&
+      process.env.CINETPAY_SITE_ID &&
+      String(siteId) !== String(process.env.CINETPAY_SITE_ID)
+    ) {
+      console.warn(`[CINETPAY WEBHOOK] Site ID mismatch: ${siteId}`);
+      return res.status(400).json({ error: 'Invalid site' });
+    }
+
+    // CinetPay envoie cpm_trans_id (= notre transaction.reference)
+    const transactionRef =
+      payload.cpm_trans_id ||
+      payload.transaction_id ||
+      payload.transactionId;
+
+    if (!transactionRef) {
+      console.warn('[CINETPAY WEBHOOK] cpm_trans_id manquant', payload);
+      return res.status(400).json({ error: 'cpm_trans_id manquant' });
+    }
+
+    console.log(`[CINETPAY WEBHOOK] Reçu pour ${transactionRef}`);
+
+    // ✅ Étape critique : on ne fait PAS confiance au payload reçu
+    // On appelle l'API CinetPay pour vérifier le statut réel
+    const verification = await checkCinetPayPayment(transactionRef);
+
+    console.log(
+      `[CINETPAY WEBHOOK] Vérification API → status=${verification.status}`
     );
-  } catch {
-    return false;
+
+    if (verification.status !== 'ACCEPTED') {
+      console.log(
+        `[CINETPAY WEBHOOK] Statut non-ACCEPTED (${verification.status}) → ignoré`
+      );
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    // ✅ Idempotence (le webhook peut arriver plusieurs fois)
+    const lockKey = `webhook:cinetpay:${transactionRef}`;
+    const already = await redis.get(lockKey);
+    if (already) {
+      console.log(`[CINETPAY WEBHOOK] Duplicate ${transactionRef} → ignoré`);
+      return res.status(200).json({ received: true, duplicate: true });
+    }
+    await redis.setEx(lockKey, 86400, '1');
+
+    // Acknowledge rapide (CinetPay retry sinon)
+    res.status(200).json({ received: true });
+
+    // Traitement async
+    setImmediate(() =>
+      processApprovedPayment(transactionRef).catch((err) =>
+        console.error(`[CINETPAY WEBHOOK] Erreur traitement:`, err.message)
+      )
+    );
+  } catch (err: any) {
+    console.error('[CINETPAY WEBHOOK] Exception:', err.message);
+    // On retourne 200 quand même pour éviter que CinetPay ne retente indéfiniment
+    return res.status(200).json({ received: true, error: true });
   }
 };
 
-export const fedapayWebhook = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
+const processApprovedPayment = async (transactionRef: string) => {
+  const tx = await prisma.transaction.findFirst({
+    where: { reference: transactionRef },
+    include: { user: true, beneficiary: true },
+  });
+
+  if (!tx) {
+    console.warn(`[CINETPAY WEBHOOK] Tx introuvable: ${transactionRef}`);
+    return;
+  }
+
+  if (tx.status !== 'PENDING_PAYMENT') {
+    console.log(`[CINETPAY WEBHOOK] Tx ${tx.id} déjà en ${tx.status}, skip`);
+    return;
+  }
+
+  await prisma.transaction.update({
+    where: { id: tx.id },
+    data: { status: 'PAYMENT_CONFIRMED' },
+  });
+  console.log(`[CINETPAY WEBHOOK] ✅ ${tx.id} → PAYMENT_CONFIRMED`);
+
+  // Email "paiement reçu, décaissement en cours"
+  sendTransferConfirmedEmail(
+    tx.user.email,
+    tx.user.firstName,
+    tx.reference,
+    tx.amountEur.toString(),
+    tx.amountXof.toString(),
+    `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`
+  ).catch((err) => console.error('[EMAIL CONFIRMED]', err.message));
+
+  // Queue le payout
+  await payoutQueue.add(
+    'payout',
+    { transactionId: tx.id },
+    {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 5000 },
+      removeOnComplete: 100,
+      removeOnFail: 500,
+    }
+  );
+  console.log(`[CINETPAY WEBHOOK] 🚀 Payout queued pour ${tx.id}`);
+};
+
+// ============================================================================
+// WEBHOOK PAYOUT — Notification de décaissement Mobile Money
+// ============================================================================
+// CinetPay envoie un POST avec :
+//   - transaction_id : ID côté CinetPay
+//   - merchant_transaction_id : notre PAYOUT-<reference>
+//   - status : SUCCESS | FAILED | PENDING
+// ============================================================================
+export const cinetpayPayoutWebhook = async (req: Request, res: Response) => {
   try {
-    const signature = req.headers['x-fedapay-signature'] as string;
-    if (!signature) {
-      console.warn('[WEBHOOK] Missing signature');
-      return res.status(401).json({ error: 'Missing signature' });
+    const payload = req.body || {};
+
+    const providerId =
+      payload.transaction_id || payload.transactionId || null;
+    const merchantRef =
+      payload.merchant_transaction_id || payload.merchantTransactionId || null;
+    const status = String(payload.status || '').toUpperCase();
+
+    console.log(
+      `[CINETPAY PAYOUT WEBHOOK] providerId=${providerId} merchantRef=${merchantRef} status=${status}`
+    );
+
+    if (!providerId && !merchantRef) {
+      console.warn('[CINETPAY PAYOUT WEBHOOK] Identifiants manquants');
+      return res.status(400).json({ error: 'Identifiants manquants' });
     }
 
-    const rawBody = (req as any).rawBody;
-    if (!rawBody || !verifySignature(rawBody, signature)) {
-      // ✅ Log le header reçu pour debug (tronqué pour ne pas exposer le secret)
-      console.warn(
-        '[WEBHOOK] Invalid signature. Header reçu:',
-        signature.slice(0, 30) + '...'
-      );
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
-
-    const event = req.body;
-    const eventId = event.id || `${event.name}_${event.entity?.id}`;
-    const eventType = event.name;
-
-    console.log(`[WEBHOOK] Received: ${eventType} (${eventId})`);
-
-    // 🔒 IDEMPOTENCE : si l'événement a déjà été traité, on ignore
-    const lockKey = `webhook:event:${eventId}`;
-    const alreadyProcessed = await redis.get(lockKey);
-    if (alreadyProcessed) {
-      console.log(`[WEBHOOK] Duplicate event ${eventId} → ignoré`);
+    // Idempotence
+    const lockKey = `webhook:cinetpay:payout:${providerId || merchantRef}`;
+    const already = await redis.get(lockKey);
+    if (already) {
+      console.log('[CINETPAY PAYOUT WEBHOOK] Duplicate → ignoré');
       return res.status(200).json({ received: true, duplicate: true });
     }
-
     await redis.setEx(lockKey, 86400, '1');
 
-    // Acknowledge rapide (sinon FedaPay retry)
     res.status(200).json({ received: true });
 
     setImmediate(() =>
-      processEvent(eventType, event.entity || event.data?.object).catch((err) =>
-        console.error(`[WEBHOOK] Erreur traitement ${eventId}:`, err.message)
+      processPayoutEvent(providerId, merchantRef, status).catch((err) =>
+        console.error('[CINETPAY PAYOUT WEBHOOK] Erreur:', err.message)
       )
     );
-  } catch (err) {
-    next(err);
+  } catch (err: any) {
+    console.error('[CINETPAY PAYOUT WEBHOOK] Exception:', err.message);
+    return res.status(200).json({ received: true, error: true });
   }
 };
 
-const processEvent = async (eventType: string, entity: any) => {
-  if (!entity) return;
+const processPayoutEvent = async (
+  providerId: string | null,
+  merchantRef: string | null,
+  status: string
+) => {
+  // On cherche la transaction par plusieurs moyens :
+  // 1. fedapayPayoutId = providerId (stocké par le worker)
+  // 2. reference = merchantRef sans le préfixe "PAYOUT-"
+  let tx = null;
 
-  switch (eventType) {
-    case 'transaction.approved': {
-      const tx = await prisma.transaction.findFirst({
-        where: { fedapayTransactionId: String(entity.id) },
-        include: { user: true, beneficiary: true },
-      });
-      if (!tx) {
-        console.warn(`[WEBHOOK] Tx introuvable pour fedaId=${entity.id}`);
-        return;
-      }
-      if (tx.status !== 'PENDING_PAYMENT') {
-        console.log(`[WEBHOOK] Tx ${tx.id} déjà en ${tx.status}, skip`);
-        return;
-      }
+  if (providerId) {
+    tx = await prisma.transaction.findFirst({
+      where: { fedapayPayoutId: providerId },
+      include: { user: true, beneficiary: true },
+    });
+  }
 
-      await prisma.transaction.update({
-        where: { id: tx.id },
-        data: { status: 'PAYMENT_CONFIRMED' },
-      });
-      console.log(`[WEBHOOK] ✅ ${tx.id} → PAYMENT_CONFIRMED`);
+  if (!tx && merchantRef) {
+    const cleanRef = merchantRef.replace(/^PAYOUT-/, '');
+    tx = await prisma.transaction.findFirst({
+      where: { reference: cleanRef },
+      include: { user: true, beneficiary: true },
+    });
+  }
 
-      sendTransferConfirmedEmail(
-        tx.user.email,
-        tx.user.firstName,
-        tx.reference,
-        tx.amountEur.toString(),
-        tx.amountXof.toString(),
-        `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`
-      ).catch((err) => console.error('[EMAIL CONFIRMED]', err.message));
+  if (!tx) {
+    console.warn(
+      `[CINETPAY PAYOUT WEBHOOK] Tx introuvable (providerId=${providerId}, merchantRef=${merchantRef})`
+    );
+    return;
+  }
 
-      await payoutQueue.add(
-        'payout',
-        { transactionId: tx.id },
-        {
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 5000 },
-          removeOnComplete: 100,
-          removeOnFail: 500,
-        }
-      );
-      console.log(`[WEBHOOK] 🚀 Payout queued pour ${tx.id}`);
-      break;
-    }
+  if (!['PAYOUT_IN_PROGRESS', 'PROCESSING'].includes(tx.status)) {
+    console.log(
+      `[CINETPAY PAYOUT WEBHOOK] Tx ${tx.id} en statut ${tx.status}, skip`
+    );
+    return;
+  }
 
-    case 'transaction.declined':
-    case 'transaction.canceled': {
-      const tx = await prisma.transaction.findFirst({
-        where: {
-          fedapayTransactionId: String(entity.id),
-          status: 'PENDING_PAYMENT',
-        },
-        include: { user: true },
-      });
+  if (status === 'SUCCESS' || status === 'COMPLETED' || status === 'ACCEPTED') {
+    await prisma.transaction.update({
+      where: { id: tx.id },
+      data: { status: 'SUCCESS' },
+    });
+    console.log(`[CINETPAY PAYOUT WEBHOOK] 🎉 ${tx.id} → SUCCESS`);
 
-      await prisma.transaction.updateMany({
-        where: {
-          fedapayTransactionId: String(entity.id),
-          status: 'PENDING_PAYMENT',
-        },
-        data: { status: 'FAILED' },
-      });
-      console.log(`[WEBHOOK] ❌ Transaction ${entity.id} → FAILED`);
+    sendTransferSuccessEmail(
+      tx.user.email,
+      tx.user.firstName,
+      tx.reference,
+      tx.amountXof.toString(),
+      `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`,
+      tx.beneficiary.phone
+    ).catch((err) => console.error('[EMAIL SUCCESS]', err.message));
+  } else if (
+    status === 'FAILED' ||
+    status === 'REFUSED' ||
+    status === 'CANCELED'
+  ) {
+    await prisma.transaction.update({
+      where: { id: tx.id },
+      data: { status: 'FAILED' },
+    });
+    console.log(`[CINETPAY PAYOUT WEBHOOK] ⚠️ ${tx.id} → FAILED`);
 
-      if (tx) {
-        sendTransferFailedEmail(
-          tx.user.email,
-          tx.user.firstName,
-          tx.reference,
-          tx.amountEur.toString(),
-          'Le paiement par carte a été refusé ou annulé.'
-        ).catch((err) => console.error('[EMAIL DECLINED]', err.message));
-      }
-      break;
-    }
-
-    case 'payout.sent': {
-      const tx = await prisma.transaction.findFirst({
-        where: {
-          fedapayPayoutId: String(entity.id),
-          status: 'PAYOUT_IN_PROGRESS',
-        },
-        include: { user: true, beneficiary: true },
-      });
-
-      await prisma.transaction.updateMany({
-        where: {
-          fedapayPayoutId: String(entity.id),
-          status: 'PAYOUT_IN_PROGRESS',
-        },
-        data: { status: 'SUCCESS' },
-      });
-      console.log(`[WEBHOOK] 🎉 Payout ${entity.id} → SUCCESS`);
-
-      if (tx) {
-        sendTransferSuccessEmail(
-          tx.user.email,
-          tx.user.firstName,
-          tx.reference,
-          tx.amountXof.toString(),
-          `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`,
-          tx.beneficiary.phone
-        ).catch((err) => console.error('[EMAIL SUCCESS]', err.message));
-      }
-      break;
-    }
-
-    case 'payout.failed':
-    case 'payout.canceled': {
-      const tx = await prisma.transaction.findFirst({
-        where: {
-          fedapayPayoutId: String(entity.id),
-          status: { in: ['PAYOUT_IN_PROGRESS', 'PROCESSING'] },
-        },
-        include: { user: true, beneficiary: true },
-      });
-
-      await prisma.transaction.updateMany({
-        where: {
-          fedapayPayoutId: String(entity.id),
-          status: { in: ['PAYOUT_IN_PROGRESS', 'PROCESSING'] },
-        },
-        data: { status: 'FAILED' },
-      });
-      console.log(`[WEBHOOK] ⚠️ Payout ${entity.id} → FAILED`);
-
-      if (tx) {
-        sendTransferFailedEmail(
-          tx.user.email,
-          tx.user.firstName,
-          tx.reference,
-          tx.amountEur.toString(),
-          `Le bénéficiaire ${tx.beneficiary.firstName} ${tx.beneficiary.lastName} n'a pas pu recevoir les fonds (numéro invalide ou opérateur indisponible).`
-        ).catch((err) => console.error('[EMAIL FAILED]', err.message));
-      }
-      break;
-    }
-
-    default:
-      console.log(`[WEBHOOK] Event ignoré: ${eventType}`);
+    sendTransferFailedEmail(
+      tx.user.email,
+      tx.user.firstName,
+      tx.reference,
+      tx.amountEur.toString(),
+      `Le bénéficiaire ${tx.beneficiary.firstName} ${tx.beneficiary.lastName} n'a pas pu recevoir les fonds (numéro invalide ou opérateur indisponible).`
+    ).catch((err) => console.error('[EMAIL FAILED]', err.message));
+  } else {
+    console.log(
+      `[CINETPAY PAYOUT WEBHOOK] Statut intermédiaire (${status}) → ignoré`
+    );
   }
 };

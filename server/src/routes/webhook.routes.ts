@@ -1,9 +1,15 @@
 import { Router } from 'express';
-import { fedapayWebhook } from '../controllers/webhook.controller';
+import {
+  cinetpayWebhook,
+  cinetpayPayoutWebhook,
+} from '../controllers/webhook.controller';
 
 const router = Router();
 
-// Route publique mais protégée par signature HMAC
-router.post('/fedapay', fedapayWebhook);
+// CinetPay — notification de paiement carte
+router.post('/cinetpay', cinetpayWebhook);
+
+// CinetPay — notification de décaissement Mobile Money
+router.post('/cinetpay-payout', cinetpayPayoutWebhook);
 
 export default router;

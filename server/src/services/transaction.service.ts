@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { getSettings } from './settings.service';
 import { AppError } from '../utils/errors';
-import { FedaTransaction, OPERATOR_TO_FEDAPAY_MODE } from '../lib/fedapay';
+import { createCinetPayPayment } from '../lib/cinetpay';
 
 // Calcule tous les montants côté serveur (JAMAIS depuis le front)
 export const computeAmounts = async (amountEurInput: number) => {
@@ -16,60 +16,58 @@ export const computeAmounts = async (amountEurInput: number) => {
     throw new AppError(`Montant maximum: ${settings.maxAmount} €`, 422);
   }
 
-  const commissionEur = amountEur.mul(settings.commissionRate).toDecimalPlaces(2);
+  // ===== Commission BENELYO =====
+  const commissionEur = amountEur
+    .mul(settings.commissionRate)
+    .toDecimalPlaces(2);
   const netAmountEur = amountEur.sub(commissionEur);
 
-  // ✅ BRUT XOF : ce que le client paie réellement à FedaPay (50€ × 650 = 32 500 XOF)
-  // C'est sur ce montant que FedaPay prélève ses 3,60 % de frais carte
-  const grossAmountXof = amountEur
-    .mul(settings.exchangeRate)
-    .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
-
-  // ✅ NET XOF : ce que le bénéficiaire reçoit (46,50€ × 650 = 30 225 XOF à 7%)
+  // ===== Net reçu par le bénéficiaire (XOF) =====
   const amountXof = netAmountEur
     .mul(settings.exchangeRate)
     .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
 
+  // ===== Gross-up : frais carte à la charge du client =====
+  const cardFeeRate = settings.cardFeeRate ?? new Prisma.Decimal(0);
+  const oneMinusFee = new Prisma.Decimal(1).sub(cardFeeRate);
+
+  let totalAmountEur: Prisma.Decimal;
+  let cardFeeEur: Prisma.Decimal;
+  let grossAmountXof: Prisma.Decimal;
+
+  if (cardFeeRate.gt(0) && oneMinusFee.gt(0)) {
+    // totalAmountEur = amountEur / (1 - cardFeeRate)
+    // Exemple : 50 € / 0.965 = 51.81 €
+    totalAmountEur = amountEur
+      .div(oneMinusFee)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_UP);
+    cardFeeEur = totalAmountEur.sub(amountEur);
+    grossAmountXof = totalAmountEur
+      .mul(settings.exchangeRate)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_UP);
+  } else {
+    // Pas de gross-up (cardFeeRate = 0 ou mal configuré)
+    totalAmountEur = amountEur;
+    cardFeeEur = new Prisma.Decimal(0);
+    grossAmountXof = amountEur
+      .mul(settings.exchangeRate)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
+  }
+
   return {
-    amountEur,
-    commissionEur,
-    netAmountEur,
+    amountEur,        // 50.00 € — ce que l'utilisateur "envoie"
+    commissionEur,    // 2.75 € — marge BENELYO (5.5 %)
+    netAmountEur,     // 47.25 € — montant converti
     exchangeRate: settings.exchangeRate,
-    grossAmountXof,  // ← NOUVEAU : montant brut pour FedaPay
-    amountXof,       // ← NET : montant reçu par le bénéficiaire
+    amountXof,        // 30 712 XOF — reçu par le bénéficiaire
+    cardFeeRate,      // 0.035 — snapshot du taux
+    cardFeeEur,       // 1.81 € — frais carte facturés au client
+    totalAmountEur,   // 51.81 € — total à payer par le client
+    grossAmountXof,   // 33 677 XOF — montant envoyé à CinetPay
   };
 };
 
-// ✅ Détecte le pays + numéro local depuis le préfixe international
-const parsePhoneNumber = (phone: string): { number: string; country: string } => {
-  const cleaned = phone.replace(/[\s\-\(\)\.]/g, '');
-
-  // Côte d'Ivoire
-  if (cleaned.startsWith('+225')) {
-    return { number: cleaned.replace(/^\+225/, ''), country: 'ci' };
-  }
-  // Bénin
-  if (cleaned.startsWith('+229')) {
-    return { number: cleaned.replace(/^\+229/, ''), country: 'bj' };
-  }
-  // Sénégal
-  if (cleaned.startsWith('+221')) {
-    return { number: cleaned.replace(/^\+221/, ''), country: 'sn' };
-  }
-  // Togo
-  if (cleaned.startsWith('+228')) {
-    return { number: cleaned.replace(/^\+228/, ''), country: 'tg' };
-  }
-  // France (par défaut pour les expéditeurs)
-  if (cleaned.startsWith('+33')) {
-    return { number: cleaned.replace(/^\+33/, ''), country: 'fr' };
-  }
-
-  // Fallback : on retire juste le +
-  return { number: cleaned.replace(/^\+/, ''), country: 'fr' };
-};
-
-// Crée la transaction en BDD + initie le payin FedaPay
+// Crée la transaction en BDD + initie le payin CinetPay
 export const createTransfer = async (
   userId: string,
   beneficiaryId: string,
@@ -87,7 +85,7 @@ export const createTransfer = async (
   // 2. Calcul serveur
   const amounts = await computeAmounts(amountEurInput);
 
-  // 3. Création en BDD (statut INITIATED)
+  // 3. Création en BDD
   const transaction = await prisma.transaction.create({
     data: {
       userId,
@@ -96,64 +94,60 @@ export const createTransfer = async (
       commissionEur: amounts.commissionEur,
       netAmountEur: amounts.netAmountEur,
       exchangeRate: amounts.exchangeRate,
-      grossAmountXof: amounts.grossAmountXof,
       amountXof: amounts.amountXof,
+      cardFeeRate: amounts.cardFeeRate,
+      cardFeeEur: amounts.cardFeeEur,
+      totalAmountEur: amounts.totalAmountEur,
+      grossAmountXof: amounts.grossAmountXof,
       status: 'INITIATED',
     },
   });
 
-  // 4. Payin FedaPay
+  // 4. Payin CinetPay
   try {
-    // ✅ Parse le téléphone pour extraire pays + numéro local
-    const parsedPhone = parsePhoneNumber(user.phone);
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const backendUrl =
+      process.env.BACKEND_URL || 'http://localhost:5000';
 
-    // ✅ CRITIQUE : on envoie le BRUT XOF à FedaPay (50€ = 32 500 XOF)
-    // Pas le net (46,50€ = 30 225 XOF). Sinon on perd notre commission.
     const grossXofInt = Math.round(Number(amounts.grossAmountXof));
 
-    // ✅ Log du payload envoyé (utile pour debug)
-    console.log('[FEDAPAY PAYIN] Envoi:', {
-      amount: grossXofInt,
-      netToBeneficiary: Number(amounts.amountXof),
-      currency: 'XOF',
+    console.log('[CINETPAY PAYIN] Envoi:', {
+      transactionId: transaction.reference,
+      amountXof: grossXofInt,
       customer: {
-        name: `${user.firstName} ${user.lastName}`,
+        name: user.firstName,
+        surname: user.lastName,
         email: user.email,
-        phone: parsedPhone,
+        phone: user.phone,
       },
       breakdown: {
         amountEur: amounts.amountEur.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
+        totalAmountEur: amounts.totalAmountEur.toString(),
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
         grossAmountXof: amounts.grossAmountXof.toString(),
-        netAmountXof: amounts.amountXof.toString(),
+        amountXof: amounts.amountXof.toString(),
       },
     });
 
-    const fedaTx = await FedaTransaction.create({
+    const { paymentUrl, paymentToken } = await createCinetPayPayment({
+      transactionId: transaction.reference,
+      amountXof: grossXofInt,
       description: `Transfert BENELYO #${transaction.reference.slice(0, 8)}`,
-      amount: grossXofInt,  // ✅ BRUT (32 500 XOF pour 50€)
-      currency: { iso: 'XOF' },
-      callback_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/transfer/callback`,
-      customer: {
-        firstname: user.firstName,
-        lastname: user.lastName,
-        email: user.email,
-        phone_number: {
-          number: parsedPhone.number,
-          country: parsedPhone.country,
-        },
-      },
+      customerName: user.firstName,
+      customerSurname: user.lastName,
+      customerEmail: user.email,
+      customerPhone: user.phone.replace(/^\+/, ''),
+      notifyUrl: `${backendUrl}/api/webhooks/cinetpay`,
+      returnUrl: `${frontendUrl}/transfer/callback`,
     });
 
-    const token = await fedaTx.generateToken();
-
-    // Met à jour avec l'ID FedaPay
     await prisma.transaction.update({
       where: { id: transaction.id },
       data: {
-        fedapayTransactionId: String(fedaTx.id),
+        fedapayTransactionId: paymentToken, // stocke le token CinetPay (à renommer plus tard)
         status: 'PENDING_PAYMENT',
       },
     });
@@ -161,14 +155,17 @@ export const createTransfer = async (
     return {
       transactionId: transaction.id,
       reference: transaction.reference,
-      paymentUrl: token.url,
+      paymentUrl,
       amounts: {
         amountEur: amounts.amountEur.toString(),
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
-        grossAmountXof: amounts.grossAmountXof.toString(),  // ← ce que le client paie
-        amountXof: amounts.amountXof.toString(),             // ← ce que le bénéficiaire reçoit
+        cardFeeRate: amounts.cardFeeRate.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
+        totalAmountEur: amounts.totalAmountEur.toString(),
+        grossAmountXof: amounts.grossAmountXof.toString(),
+        amountXof: amounts.amountXof.toString(),
       },
     };
   } catch (err: any) {
@@ -177,13 +174,9 @@ export const createTransfer = async (
       data: { status: 'FAILED' },
     });
 
-    // ✅ Log ultra-détaillé de l'erreur FedaPay
-    console.error('[FEDAPAY PAYIN ERROR]', {
+    console.error('[CINETPAY PAYIN ERROR]', {
       message: err?.message,
-      httpStatus: err?.httpStatus,
-      errorMessage: err?.errorMessage,
-      errors: err?.errors,
-      fullResponse: err?.httpResponse?.data,
+      stack: err?.stack,
     });
 
     throw new AppError('Erreur lors de la création du paiement', 500);

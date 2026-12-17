@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE "Settings" ADD COLUMN     "cardFeeRate" DECIMAL(5,4) NOT NULL DEFAULT 0.035;
+
+-- AlterTable
+ALTER TABLE "Transaction" ADD COLUMN     "cardFeeEur" DECIMAL(10,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "cardFeeRate" DECIMAL(5,4) NOT NULL DEFAULT 0,
+ADD COLUMN     "totalAmountEur" DECIMAL(10,2) NOT NULL DEFAULT 0;

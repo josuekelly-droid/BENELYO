@@ -124,6 +124,10 @@ model Transaction {
   exchangeRate        Decimal           @db.Decimal(10, 4)
   grossAmountXof      Decimal           @db.Decimal(10, 2) // @default(0)
   amountXof           Decimal           @db.Decimal(10, 2)
+
+  cardFeeRate      Decimal @default(0) @db.Decimal(5, 4)
+  cardFeeEur       Decimal @default(0) @db.Decimal(10, 2)
+  totalAmountEur   Decimal @default(0) @db.Decimal(10, 2)
   
   status              TransactionStatus @default(INITIATED)
   fedapayTransactionId String?
@@ -137,6 +141,7 @@ model Settings {
   id            String   @id @default("global")
   exchangeRate  Decimal  @default(650.00) @db.Decimal(10, 4)
   commissionRate Decimal @default(0.02) @db.Decimal(5, 4)
+  cardFeeRate    Decimal  @default(0.035)   @db.Decimal(5, 4)  // NOUVEAU — 3.5 %
   minAmount     Decimal  @default(50.00) @db.Decimal(10, 2)
   maxAmount     Decimal  @default(3000.00) @db.Decimal(10, 2)
   updatedAt     DateTime @updatedAt

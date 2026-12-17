@@ -25,7 +25,8 @@ app.set('trust proxy', 1);
 // --- Sécurité HTTP headers ---
 app.use(helmet());
 
-// --- ⚠️ CRITIQUE : capture le rawBody pour vérifier la signature HMAC des webhooks ---
+// --- JSON body parser (API classique) ---
+// Le `verify` capture le rawBody (utile si on ajoute un jour une signature HMAC)
 app.use(
   express.json({
     verify: (req: any, _res, buf) => {
@@ -33,6 +34,11 @@ app.use(
     },
   })
 );
+
+// ✅ CRITIQUE pour CinetPay : ses webhooks arrivent en
+// `application/x-www-form-urlencoded`, pas en JSON.
+// Sans ce parser, express.json() ignore le body → req.body = {} → webhook cassé.
+app.use(express.urlencoded({ extended: true }));
 
 // --- CORS dynamique (local + prod + previews Vercel) ---
 const allowedOrigins = [

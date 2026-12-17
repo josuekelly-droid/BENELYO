@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ArrowLeft, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
@@ -24,16 +24,33 @@ type Simulation = {
   netAmountEur: string;
   exchangeRate: string;
   amountXof: string;
-  // ✅ nouveaux champs gross-up
-  cardFeeRate: string;
-  cardFeeEur: string;
-  totalAmountEur: string;
-  grossAmountXof: string;
+  // Optionnels côté type pour tolérer un backend pas encore migré
+  cardFeeRate?: string;
+  cardFeeEur?: string;
+  totalAmountEur?: string;
+  grossAmountXof?: string;
 };
 
 const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? r.toString() : r.toFixed(1);
+};
+
+// ✅ Safe number formatters — ne renvoient jamais NaN
+const fmtEur = (n: string | number | undefined | null) => {
+  const val = Number(n);
+  return Number.isFinite(val)
+    ? val.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : '0,00';
+};
+const fmtXof = (n: string | number | undefined | null) => {
+  const val = Number(n);
+  return Number.isFinite(val)
+    ? Math.round(val).toLocaleString('fr-FR')
+    : '0';
 };
 
 export default function TransferPage() {
@@ -57,7 +74,6 @@ export default function TransferPage() {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
 
-  // Charge les bénéficiaires au montage
   useEffect(() => {
     api
       .get('/beneficiaries')
@@ -70,7 +86,6 @@ export default function TransferPage() {
       .finally(() => setLoadingBenefs(false));
   }, []);
 
-  // Simulation à chaque changement de montant (debounce)
   useEffect(() => {
     const numAmount = parseFloat(amount);
     if (!numAmount || numAmount < MIN_AMOUNT || numAmount > MAX_AMOUNT) {
@@ -143,24 +158,20 @@ export default function TransferPage() {
     );
   }
 
-  // Helpers de calculs pour l'affichage
-  const fmtEur = (n: string) =>
-    Number(n).toLocaleString('fr-FR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  const fmtXof = (n: string) => Math.round(Number(n)).toLocaleString('fr-FR');
+  // ✅ Fallbacks anti-NaN
+  const cardFeeEur = simulation?.cardFeeEur ?? '0';
+  const totalAmountEur =
+    simulation?.totalAmountEur ?? simulation?.amountEur ?? '0';
 
-  const hasCardFee = simulation ? Number(simulation.cardFeeEur) > 0 : false;
+  const hasCardFee = Number(cardFeeEur) > 0;
   const commissionPct = simulation
     ? (Number(simulation.commissionEur) / Number(simulation.amountEur)) * 100
     : 0;
-  const cardFeePct = simulation ? Number(simulation.cardFeeRate) * 100 : 0;
+  const cardFeePct = simulation ? Number(simulation.cardFeeRate ?? 0) * 100 : 0;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="px-6 py-10 md:px-10 lg:px-14 lg:py-16 max-w-4xl mx-auto">
-        {/* Header avec fil d'ariane */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-6">
             <button
@@ -175,35 +186,13 @@ export default function TransferPage() {
           </div>
 
           <div className="flex items-center gap-4 text-[13px] font-medium">
-            <div
-              className={`flex items-center gap-2 ${
-                step >= 1 ? 'text-accent' : 'text-muted'
-              }`}
-            >
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full ${
-                  step >= 1 ? 'bg-accent text-white' : 'bg-surface-2'
-                }`}
-              >
-                1
-              </span>
+            <div className={`flex items-center gap-2 ${step >= 1 ? 'text-accent' : 'text-muted'}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full ${step >= 1 ? 'bg-accent text-white' : 'bg-surface-2'}`}>1</span>
               Détails
             </div>
-            <div
-              className={`h-px w-8 ${step === 2 ? 'bg-accent' : 'bg-border'}`}
-            />
-            <div
-              className={`flex items-center gap-2 ${
-                step === 2 ? 'text-accent' : 'text-muted'
-              }`}
-            >
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full ${
-                  step === 2 ? 'bg-accent text-white' : 'bg-surface-2'
-                }`}
-              >
-                2
-              </span>
+            <div className={`h-px w-8 ${step === 2 ? 'bg-accent' : 'bg-border'}`} />
+            <div className={`flex items-center gap-2 ${step === 2 ? 'text-accent' : 'text-muted'}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full ${step === 2 ? 'bg-accent text-white' : 'bg-surface-2'}`}>2</span>
               Confirmation
             </div>
           </div>
@@ -211,24 +200,17 @@ export default function TransferPage() {
 
         <div className="rounded-3xl border border-border bg-surface-1 overflow-hidden">
           <AnimatePresence mode="wait">
-            {/* ============================================================ */}
-            {/* ÉTAPE 1 : Montant & Bénéficiaire                             */}
-            {/* ============================================================ */}
+            {/* ÉTAPE 1 */}
             {step === 1 && (
               <motion.div
                 key="step1"
-                initial={
-                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -20 }
-                }
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }
-                }
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
                 transition={{ duration: 0.3, ease: EASE }}
                 className="p-6 md:p-10"
               >
                 <div className="grid md:grid-cols-2 gap-10">
-                  {/* Colonne gauche : Montant */}
                   <div>
                     <label className="mb-2 block text-[14px] font-medium">
                       Montant à envoyer (€)
@@ -240,44 +222,29 @@ export default function TransferPage() {
                         onChange={(e) => setAmount(e.target.value)}
                         className="flex h-16 w-full rounded-2xl border border-border bg-background px-5 font-mono text-3xl font-bold tracking-tight text-foreground outline-none focus:border-accent"
                       />
-                      <span className="absolute right-5 top-1/2 -translate-y-1/2 font-mono text-muted">
-                        EUR
-                      </span>
+                      <span className="absolute right-5 top-1/2 -translate-y-1/2 font-mono text-muted">EUR</span>
                     </div>
-                    {simError && (
-                      <p className="mt-2 text-[12px] text-danger">{simError}</p>
-                    )}
+                    {simError && <p className="mt-2 text-[12px] text-danger">{simError}</p>}
 
-                    {/* ✅ Panneau de simulation complet */}
                     {simulation && (
                       <div className="mt-6 space-y-2.5 rounded-xl border border-border bg-background p-4 text-[13px]">
                         <div className="flex justify-between">
                           <span className="text-muted">Montant envoyé</span>
-                          <span className="font-mono font-medium tabular-nums">
-                            {fmtEur(simulation.amountEur)} €
-                          </span>
+                          <span className="font-mono font-medium tabular-nums">{fmtEur(simulation.amountEur)} €</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">
-                            Frais de service
-                            {commissionPct > 0 &&
-                              ` (${fmtPct(commissionPct)} %)`}
+                            Frais de service{commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
                           </span>
-                          <span className="font-mono font-medium tabular-nums text-muted">
-                            − {fmtEur(simulation.commissionEur)} €
-                          </span>
+                          <span className="font-mono font-medium tabular-nums text-muted">− {fmtEur(simulation.commissionEur)} €</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">Montant converti</span>
-                          <span className="font-mono font-medium tabular-nums">
-                            {fmtEur(simulation.netAmountEur)} €
-                          </span>
+                          <span className="font-mono font-medium tabular-nums">{fmtEur(simulation.netAmountEur)} €</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">Taux appliqué</span>
-                          <span className="font-mono font-medium tabular-nums">
-                            {fmtXof(simulation.exchangeRate)} XOF/€
-                          </span>
+                          <span className="font-mono font-medium tabular-nums">{fmtXof(simulation.exchangeRate)} XOF/€</span>
                         </div>
 
                         {hasCardFee && (
@@ -285,58 +252,37 @@ export default function TransferPage() {
                             <div className="my-2 h-px bg-border" />
                             <div className="flex justify-between">
                               <span className="text-muted">
-                                Frais carte bancaire
-                                {cardFeePct > 0 &&
-                                  ` (${fmtPct(cardFeePct)} %)`}
+                                Frais carte bancaire{cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
                               </span>
-                              <span className="font-mono font-medium tabular-nums">
-                                + {fmtEur(simulation.cardFeeEur)} €
-                              </span>
+                              <span className="font-mono font-medium tabular-nums">+ {fmtEur(cardFeeEur)} €</span>
                             </div>
                             <div className="flex justify-between border-t border-border pt-2.5">
-                              <span className="text-foreground font-semibold">
-                                Total à payer
-                              </span>
-                              <span className="font-mono font-bold tabular-nums text-foreground">
-                                {fmtEur(simulation.totalAmountEur)} €
-                              </span>
+                              <span className="text-foreground font-semibold">Total à payer</span>
+                              <span className="font-mono font-bold tabular-nums text-foreground">{fmtEur(totalAmountEur)} €</span>
                             </div>
                           </>
                         )}
                       </div>
                     )}
 
-                    {/* Montant reçu par le bénéficiaire (toujours visible) */}
                     {simulation && (
                       <div className="mt-4 rounded-xl border border-accent/20 bg-accent/5 px-4 py-3">
                         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
                           Le bénéficiaire reçoit
                         </p>
                         <p className="mt-1 font-mono text-[24px] font-bold leading-none tracking-tight text-accent tabular-nums">
-                          {fmtXof(simulation.amountXof)}{' '}
-                          <span className="text-[14px]">XOF</span>
+                          {fmtXof(simulation.amountXof)} <span className="text-[14px]">XOF</span>
                         </p>
                       </div>
                     )}
                   </div>
 
-                  {/* Colonne droite : Bénéficiaire */}
                   <div>
-                    <label className="mb-2 block text-[14px] font-medium">
-                      Bénéficiaire
-                    </label>
+                    <label className="mb-2 block text-[14px] font-medium">Bénéficiaire</label>
                     {beneficiaries.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-border p-4 text-center">
-                        <p className="text-[13px] text-muted mb-2">
-                          Aucun bénéficiaire enregistré.
-                        </p>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            router.push('/dashboard/beneficiaries')
-                          }
-                        >
+                        <p className="text-[13px] text-muted mb-2">Aucun bénéficiaire enregistré.</p>
+                        <Button variant="secondary" size="sm" onClick={() => router.push('/dashboard/beneficiaries')}>
                           Ajouter un bénéficiaire
                         </Button>
                       </div>
@@ -369,19 +315,13 @@ export default function TransferPage() {
               </motion.div>
             )}
 
-            {/* ============================================================ */}
-            {/* ÉTAPE 2 : Confirmation                                       */}
-            {/* ============================================================ */}
+            {/* ÉTAPE 2 */}
             {step === 2 && simulation && selectedBenef && (
               <motion.div
                 key="step2"
-                initial={
-                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20 }
-                }
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }
-                }
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
                 transition={{ duration: 0.3, ease: EASE }}
                 className="p-6 md:p-10"
               >
@@ -392,77 +332,47 @@ export default function TransferPage() {
                 )}
 
                 <div className="max-w-md mx-auto">
-                  {/* Header récap */}
                   <div className="text-center mb-8">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted mb-2">
-                      Récapitulatif
-                    </p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted mb-2">Récapitulatif</p>
                     <p className="font-mono text-4xl font-bold tracking-tight mb-1 tabular-nums">
-                      {fmtXof(simulation.amountXof)}{' '}
-                      <span className="text-lg text-muted">XOF</span>
+                      {fmtXof(simulation.amountXof)} <span className="text-lg text-muted">XOF</span>
                     </p>
                     <p className="text-[14px] text-muted">
-                      à recevoir par{' '}
-                      <span className="font-medium text-foreground">
-                        {selectedBenef.firstName} {selectedBenef.lastName}
-                      </span>
+                      à recevoir par <span className="font-medium text-foreground">{selectedBenef.firstName} {selectedBenef.lastName}</span>
                     </p>
                   </div>
 
-                  {/* Détail complet */}
                   <div className="rounded-2xl border border-border bg-background divide-y divide-border">
                     <div className="flex justify-between p-4">
-                      <span className="text-[13px] text-muted">
-                        Montant envoyé
-                      </span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">
-                        {fmtEur(simulation.amountEur)} €
-                      </span>
+                      <span className="text-[13px] text-muted">Montant envoyé</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(simulation.amountEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">
-                        Frais de service
-                        {commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
+                        Frais de service{commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
                       </span>
-                      <span className="font-mono text-[14px] text-muted tabular-nums">
-                        − {fmtEur(simulation.commissionEur)} €
-                      </span>
+                      <span className="font-mono text-[14px] text-muted tabular-nums">− {fmtEur(simulation.commissionEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
-                      <span className="text-[13px] text-muted">
-                        Montant converti
-                      </span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">
-                        {fmtEur(simulation.netAmountEur)} €
-                      </span>
+                      <span className="text-[13px] text-muted">Montant converti</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(simulation.netAmountEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
-                      <span className="text-[13px] text-muted">
-                        Taux appliqué
-                      </span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">
-                        {fmtXof(simulation.exchangeRate)} XOF/€
-                      </span>
+                      <span className="text-[13px] text-muted">Taux appliqué</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtXof(simulation.exchangeRate)} XOF/€</span>
                     </div>
 
                     {hasCardFee && (
                       <>
                         <div className="flex justify-between p-4 bg-surface-1/50">
                           <span className="text-[13px] text-muted">
-                            Frais carte bancaire
-                            {cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
+                            Frais carte bancaire{cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
                           </span>
-                          <span className="font-mono text-[14px] font-medium tabular-nums">
-                            + {fmtEur(simulation.cardFeeEur)} €
-                          </span>
+                          <span className="font-mono text-[14px] font-medium tabular-nums">+ {fmtEur(cardFeeEur)} €</span>
                         </div>
                         <div className="flex justify-between p-4 bg-accent/5">
-                          <span className="text-[14px] font-semibold text-foreground">
-                            Total à payer
-                          </span>
-                          <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">
-                            {fmtEur(simulation.totalAmountEur)} €
-                          </span>
+                          <span className="text-[14px] font-semibold text-foreground">Total à payer</span>
+                          <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">{fmtEur(totalAmountEur)} €</span>
                         </div>
                       </>
                     )}
@@ -470,57 +380,31 @@ export default function TransferPage() {
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Opérateur</span>
                       <span className="font-medium text-[14px]">
-                        {selectedBenef.operator === 'MTN'
-                          ? 'MTN MoMo'
-                          : 'Moov Money'}
+                        {selectedBenef.operator === 'MTN' ? 'MTN MoMo' : 'Moov Money'}
                       </span>
                     </div>
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Numéro</span>
-                      <span className="font-mono text-[14px]">
-                        {selectedBenef.phone}
-                      </span>
+                      <span className="font-mono text-[14px]">{selectedBenef.phone}</span>
                     </div>
                   </div>
 
-                  {/* Message de confiance (neutre) */}
                   <div className="mt-6 flex items-start gap-3 rounded-xl bg-surface-2 p-4">
                     <ShieldCheck className="h-5 w-5 text-success shrink-0" />
                     <p className="text-[12px] text-muted leading-relaxed">
-                      Vous serez redirigé vers la page de paiement sécurisée
-                      pour régler par carte bancaire (3D Secure). Vos fonds
-                      sont protégés.
+                      Vous serez redirigé vers la page de paiement sécurisée pour régler par carte bancaire (3D Secure). Vos fonds sont protégés.
                     </p>
                   </div>
 
-                  {/* Actions */}
                   <div className="mt-8 flex flex-col gap-3">
-                    <Button
-                      size="lg"
-                      className="w-full rounded-xl"
-                      onClick={handlePay}
-                      disabled={paying}
-                    >
+                    <Button size="lg" className="w-full rounded-xl" onClick={handlePay} disabled={paying}>
                       {paying ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Redirection...
-                        </>
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Redirection...</>
                       ) : (
-                        <>
-                          Payer{' '}
-                          {fmtEur(simulation.totalAmountEur)} €
-                          <ArrowRight className="ml-2 h-4 w-4" />
-                        </>
+                        <>Payer {fmtEur(totalAmountEur)} €<ArrowRight className="ml-2 h-4 w-4" /></>
                       )}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="lg"
-                      className="w-full rounded-xl"
-                      onClick={() => setStep(1)}
-                      disabled={paying}
-                    >
+                    <Button variant="ghost" size="lg" className="w-full rounded-xl" onClick={() => setStep(1)} disabled={paying}>
                       Modifier
                     </Button>
                   </div>

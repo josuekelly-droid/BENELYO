@@ -26,6 +26,7 @@ export const simulateTransfer = async (
   try {
     const { amountEur } = simulateSchema.parse(req.body);
     const amounts = await computeAmounts(amountEur);
+
     res.json({
       success: true,
       data: {
@@ -33,8 +34,12 @@ export const simulateTransfer = async (
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
-        grossAmountXof: amounts.grossAmountXof.toString(),
         amountXof: amounts.amountXof.toString(),
+        // ✅ nouveaux champs gross-up
+        cardFeeRate: amounts.cardFeeRate.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
+        totalAmountEur: amounts.totalAmountEur.toString(),
+        grossAmountXof: amounts.grossAmountXof.toString(),
       },
     });
   } catch (err) {

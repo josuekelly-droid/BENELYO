@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { getSettings } from '../services/settings.service';
 
-// Route publique : expose uniquement les paramètres non-sensibles
 export const getPublicSettings = async (
   _req: Request,
   res: Response,
@@ -14,6 +13,7 @@ export const getPublicSettings = async (
       data: {
         exchangeRate: Number(settings.exchangeRate),
         commissionRate: Number(settings.commissionRate),
+        cardFeeRate: Number(settings.cardFeeRate),
         minAmount: Number(settings.minAmount),
         maxAmount: Number(settings.maxAmount),
       },

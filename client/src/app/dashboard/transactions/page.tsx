@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Search,
-  Filter,
   Loader2,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -36,6 +35,11 @@ type Transaction = {
   netAmountEur: string;
   amountXof: string;
   exchangeRate: string;
+  // ✅ nouveaux champs (gross-up frais carte)
+  cardFeeRate: string;
+  cardFeeEur: string;
+  totalAmountEur: string;
+  grossAmountXof: string;
   status: Status;
   createdAt: string;
   beneficiary: {
@@ -98,7 +102,8 @@ export default function TransactionsPage() {
     return result;
   }, [transactions, filter, search]);
 
-  const fmt = (n: string) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const fmt = (n: string) =>
+    Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 
   if (loading) {
     return (
@@ -163,7 +168,7 @@ export default function TransactionsPage() {
             {/* Header desktop */}
             <div className="hidden border-b border-border bg-surface-1 px-5 py-3 text-[11px] font-mono uppercase tracking-[0.1em] text-muted-2 md:grid md:grid-cols-[1.5fr_1fr_1fr_auto] md:gap-4">
               <span>Bénéficiaire</span>
-              <span>Montant</span>
+              <span>Payé</span>
               <span>Reçu</span>
               <span className="text-right">Statut</span>
             </div>
@@ -172,10 +177,14 @@ export default function TransactionsPage() {
               {filtered.map((tx, i) => {
                 const status = STATUS_MAP[tx.status];
                 const StatusIcon = status.icon;
+                const hasCardFee = Number(tx.cardFeeEur) > 0;
+
                 return (
                   <motion.div
                     key={tx.id}
-                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    initial={
+                      prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }
+                    }
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: i * 0.03, ease: EASE }}
                   >
@@ -188,22 +197,32 @@ export default function TransactionsPage() {
                           {tx.beneficiary.firstName} {tx.beneficiary.lastName}
                         </p>
                         <p className="text-[12px] text-muted-2 font-mono">
-                          {tx.reference.slice(0, 8)} · {new Date(tx.createdAt).toLocaleDateString('fr-FR')}
+                          {tx.reference.slice(0, 8)} ·{' '}
+                          {new Date(tx.createdAt).toLocaleDateString('fr-FR')}
                         </p>
                       </div>
+
+                      {/* ✅ Colonne "Payé" — total débité (frais inclus) */}
                       <div className="md:text-left">
                         <p className="font-mono text-[14px] font-semibold tabular-nums text-foreground">
-                          {fmt(tx.amountEur)} €
+                          {fmt(hasCardFee ? tx.totalAmountEur : tx.amountEur)} €
                         </p>
-                        <p className="text-[11px] text-muted-2 md:hidden">
+                        {hasCardFee && (
+                          <p className="hidden md:block text-[10px] text-muted-2 font-mono mt-0.5">
+                            dont {fmt(tx.amountEur)} € envoyés
+                          </p>
+                        )}
+                        <p className="text-[11px] text-muted-2 md:hidden mt-0.5">
                           → {fmt(tx.amountXof)} XOF
                         </p>
                       </div>
+
                       <div className="hidden md:block">
                         <p className="font-mono text-[13px] tabular-nums text-muted">
                           {fmt(tx.amountXof)} XOF
                         </p>
                       </div>
+
                       <div className="flex items-center justify-between md:justify-end md:gap-2">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full ${status.bg} ${status.color} px-2.5 py-1 text-[11px] font-medium`}

@@ -6,8 +6,8 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
-// Montant fictif utilisé pour le mockup marketing
-const EXAMPLE_AMOUNT_EUR = 50;
+// ✅ Modèle B : montant fictif = TOTAL payé par carte (budget utilisateur)
+const EXAMPLE_TOTAL_EUR = 50;
 
 const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
@@ -26,18 +26,18 @@ export function TransferReceipt() {
   const commissionPct = commissionRate * 100;
   const cardFeePct = cardFeeRate * 100;
 
-  // ===== Calculs =====
-  const amountEur = EXAMPLE_AMOUNT_EUR;
-  const commissionEur = amountEur * commissionRate;
-  const netAmountEur = amountEur - commissionEur;
-  const receivedXof = Math.floor(netAmountEur * rate);
-
-  // Gross-up : total débité = montant / (1 - cardFeeRate), arrondi supérieur
-  // (50 / 0.965 = 51.8134… → 51.82)
-  const totalAmountEur =
-    Math.ceil((amountEur / (1 - cardFeeRate)) * 100) / 100;
+  // ===== Modèle B : partir du TOTAL payé =====
+  const totalAmountEur = EXAMPLE_TOTAL_EUR;
+  const amountEur =
+    Math.floor(totalAmountEur * (1 - cardFeeRate) * 100) / 100;
   const cardFeeEur =
     Math.round((totalAmountEur - amountEur) * 100) / 100;
+
+  const commissionEur =
+    Math.round(amountEur * commissionRate * 100) / 100;
+  const netAmountEur =
+    Math.round((amountEur - commissionEur) * 100) / 100;
+  const receivedXof = Math.floor(netAmountEur * rate);
 
   const fmtEur = (n: number) =>
     n.toLocaleString('fr-FR', {
@@ -53,7 +53,7 @@ export function TransferReceipt() {
         totalAmountEur
       )} € débités (${fmtEur(
         amountEur
-      )} € envoyés + frais carte), ${fmtXof(
+      )} € envoyés), ${fmtXof(
         receivedXof
       )} XOF reçus au Bénin via MTN MoMo`}
       className="relative mx-auto w-full max-w-[400px] pb-6 pt-4"
@@ -139,7 +139,6 @@ export function TransferReceipt() {
                 {fmtEur(totalAmountEur)} €
               </p>
             </div>
-            {/* Vert "Livré" — plus sombre que --color-success pour contraster */}
             <div className="mb-0.5 flex items-center gap-1.5 rounded-full border border-[#17834f]/30 bg-[#17834f]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#17643e]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#17834f]" />
               Livré
@@ -230,7 +229,7 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
-          {/* Footer carte bancaire (neutre) */}
+          {/* Footer carte bancaire */}
           <div className="relative flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[#6d6c65]">
             <div className="flex items-center gap-2">
               <Image
@@ -246,7 +245,7 @@ export function TransferReceipt() {
           </div>
         </div>
 
-        {/* Annotation manuscrite — "taux verrouillé" */}
+        {/* Annotation manuscrite */}
         <motion.div
           initial={
             prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }

@@ -88,36 +88,6 @@ Le backend est la **seule source de vérité** : aucune donnée critique (taux, 
 
 ## Architecture
 
-```
-                        ┌──────────────────────────────────────┐
-                        │            Client (Web)              │
-                        │   Next.js 16 (App Router) · Vercel   │
-                        └──────────────────┬───────────────────┘
-                                           │ HTTPS + cookies HttpOnly
-                                           ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                       Backend (Node / Express)                        │
-│                        Railway · TypeScript · Zod                     │
-│                                                                      │
-│  Auth · Beneficiaries · Transactions · KYC · Webhooks · Settings    │
-│                                                                      │
-│  ┌───────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
-│  │  Prisma ORM   │  │  BullMQ      │  │  Services externes       │  │
-│  │  (PostgreSQL) │  │  (Redis)     │  │  · Paiement (abstrait)   │  │
-│  │               │  │  · payout-q  │  │  · Email transactionnel  │  │
-│  └───────┬───────┘  └──────┬───────┘  └────────────┬─────────────┘  │
-└──────────┼─────────────────┼────────────────────────┼────────────────┘
-           │                 │                        │
-           ▼                 ▼                        ▼
-    ┌──────────────┐   ┌─────────────┐         ┌──────────────────┐
-    │  PostgreSQL  │   │    Redis    │         │  Fournisseurs     │
-    │   (Neon)     │   │ (Upstash /  │         │  (passerelle      │
-    │              │   │  Railway)   │         │   paiement, SMTP) │
-    └──────────────┘   └─────────────┘         └──────────────────┘
-
-    Stockage local chiffré (volume Railway) : /data/kyc/*.enc
-```
-
 **Points clés** :
 
 - Le front-end **n'appelle jamais** directement la passerelle de paiement pour initier un débit : c'est le backend qui crée la transaction, obtient l'URL de paiement et la transmet au client.

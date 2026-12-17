@@ -4,74 +4,88 @@ import { getSettings } from './settings.service';
 import { AppError } from '../utils/errors';
 import { createCinetPayPayment } from '../lib/cinetpay';
 
-// Calcule tous les montants côté serveur (JAMAIS depuis le front)
-export const computeAmounts = async (amountEurInput: number) => {
+// Calcule tous les montants à partir du TOTAL payé par le client (modèle B)
+// Le client saisit son budget carte (ex: 500 €), et on remonte tout :
+//   - amountEur    : montant envoyé (ex: 482,50 €)
+//   - cardFeeEur   : frais carte inclus dans le total (ex: 17,50 €)
+//   - commissionEur: frais de service BENELYO sur amountEur (ex: 26,54 €)
+//   - netAmountEur : montant converti (ex: 455,96 €)
+//   - amountXof    : reçu par le bénéficiaire
+export const computeAmountsFromTotal = async (totalEurInput: number) => {
   const settings = await getSettings();
-  const amountEur = new Prisma.Decimal(amountEurInput);
+  const totalAmountEur = new Prisma.Decimal(totalEurInput);
 
+  if (totalAmountEur.lte(0)) {
+    throw new AppError('Montant invalide', 422);
+  }
+
+  const cardFeeRate = settings.cardFeeRate ?? new Prisma.Decimal(0);
+  const oneMinusCardFee = new Prisma.Decimal(1).sub(cardFeeRate);
+
+  if (oneMinusCardFee.lte(0)) {
+    throw new AppError('Configuration des frais carte invalide', 500);
+  }
+
+  // ===== A = T × (1 − c) — montant envoyé =====
+  const amountEur = totalAmountEur
+    .mul(oneMinusCardFee)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
+  const cardFeeEur = totalAmountEur.sub(amountEur);
+
+  // ===== Validation sur le montant envoyé (les bornes Settings portent sur amountEur) =====
   if (amountEur.lt(settings.minAmount)) {
-    throw new AppError(`Montant minimum: ${settings.minAmount} €`, 422);
+    const minTotal = new Prisma.Decimal(settings.minAmount)
+      .div(oneMinusCardFee)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_UP);
+    throw new AppError(
+      `Montant total minimum : ${minTotal.toFixed(2)} € (pour envoyer ${settings.minAmount} €)`,
+      422
+    );
   }
   if (amountEur.gt(settings.maxAmount)) {
-    throw new AppError(`Montant maximum: ${settings.maxAmount} €`, 422);
+    const maxTotal = new Prisma.Decimal(settings.maxAmount)
+      .div(oneMinusCardFee)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
+    throw new AppError(
+      `Montant total maximum : ${maxTotal.toFixed(2)} € (pour envoyer ${settings.maxAmount} €)`,
+      422
+    );
   }
 
-  // ===== Commission BENELYO =====
+  // ===== Commission BENELYO (sur le montant envoyé) =====
   const commissionEur = amountEur
     .mul(settings.commissionRate)
     .toDecimalPlaces(2);
   const netAmountEur = amountEur.sub(commissionEur);
 
-  // ===== Net reçu par le bénéficiaire (XOF) =====
+  // ===== Brut XOF = total × taux (ce que CinetPay encaisse) =====
+  const grossAmountXof = totalAmountEur
+    .mul(settings.exchangeRate)
+    .toDecimalPlaces(0, Prisma.Decimal.ROUND_UP);
+
+  // ===== Net XOF = net × taux (ce que reçoit le bénéficiaire) =====
   const amountXof = netAmountEur
     .mul(settings.exchangeRate)
     .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
 
-  // ===== Gross-up : frais carte à la charge du client =====
-  const cardFeeRate = settings.cardFeeRate ?? new Prisma.Decimal(0);
-  const oneMinusFee = new Prisma.Decimal(1).sub(cardFeeRate);
-
-  let totalAmountEur: Prisma.Decimal;
-  let cardFeeEur: Prisma.Decimal;
-  let grossAmountXof: Prisma.Decimal;
-
-  if (cardFeeRate.gt(0) && oneMinusFee.gt(0)) {
-    // totalAmountEur = amountEur / (1 - cardFeeRate)
-    // Exemple : 50 € / 0.965 = 51.81 €
-    totalAmountEur = amountEur
-      .div(oneMinusFee)
-      .toDecimalPlaces(2, Prisma.Decimal.ROUND_UP);
-    cardFeeEur = totalAmountEur.sub(amountEur);
-    grossAmountXof = totalAmountEur
-      .mul(settings.exchangeRate)
-      .toDecimalPlaces(0, Prisma.Decimal.ROUND_UP);
-  } else {
-    // Pas de gross-up (cardFeeRate = 0 ou mal configuré)
-    totalAmountEur = amountEur;
-    cardFeeEur = new Prisma.Decimal(0);
-    grossAmountXof = amountEur
-      .mul(settings.exchangeRate)
-      .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN);
-  }
-
   return {
-    amountEur,        // 50.00 € — ce que l'utilisateur "envoie"
-    commissionEur,    // 2.75 € — marge BENELYO (5.5 %)
-    netAmountEur,     // 47.25 € — montant converti
+    amountEur,        // 482,50 € — montant envoyé
+    totalAmountEur,   // 500,00 € — total débité carte
+    cardFeeRate,      // 0.035 — taux frais carte (snapshot)
+    cardFeeEur,       // 17,50 € — frais carte
+    commissionEur,    // 26,54 € — marge BENELYO (5,5 % de 482,50)
+    netAmountEur,     // 455,96 € — montant converti
     exchangeRate: settings.exchangeRate,
-    amountXof,        // 30 712 XOF — reçu par le bénéficiaire
-    cardFeeRate,      // 0.035 — snapshot du taux
-    cardFeeEur,       // 1.81 € — frais carte facturés au client
-    totalAmountEur,   // 51.81 € — total à payer par le client
-    grossAmountXof,   // 33 677 XOF — montant envoyé à CinetPay
+    grossAmountXof,   // 325 000 XOF — envoyé à CinetPay
+    amountXof,        // 296 374 XOF — reçu par le bénéficiaire
   };
 };
 
-// Crée la transaction en BDD + initie le payin CinetPay
+// Crée la transaction en BDD + initie le payin CinetPay (modèle B)
 export const createTransfer = async (
   userId: string,
   beneficiaryId: string,
-  amountEurInput: number
+  totalEurInput: number   // ✅ Modèle B : total payé par le client
 ) => {
   // 1. Vérifications
   const beneficiary = await prisma.beneficiary.findFirst({
@@ -82,8 +96,8 @@ export const createTransfer = async (
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError('Utilisateur introuvable', 404);
 
-  // 2. Calcul serveur
-  const amounts = await computeAmounts(amountEurInput);
+  // 2. Calcul serveur (modèle B)
+  const amounts = await computeAmountsFromTotal(totalEurInput);
 
   // 3. Création en BDD
   const transaction = await prisma.transaction.create({
@@ -106,12 +120,11 @@ export const createTransfer = async (
   // 4. Payin CinetPay
   try {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    const backendUrl =
-      process.env.BACKEND_URL || 'http://localhost:5000';
+    const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
 
     const grossXofInt = Math.round(Number(amounts.grossAmountXof));
 
-    console.log('[CINETPAY PAYIN] Envoi:', {
+    console.log('[CINETPAY PAYIN] Envoi (modèle B):', {
       transactionId: transaction.reference,
       amountXof: grossXofInt,
       customer: {
@@ -121,9 +134,9 @@ export const createTransfer = async (
         phone: user.phone,
       },
       breakdown: {
-        amountEur: amounts.amountEur.toString(),
-        cardFeeEur: amounts.cardFeeEur.toString(),
         totalAmountEur: amounts.totalAmountEur.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
+        amountEur: amounts.amountEur.toString(),
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
@@ -147,7 +160,7 @@ export const createTransfer = async (
     await prisma.transaction.update({
       where: { id: transaction.id },
       data: {
-        fedapayTransactionId: paymentToken, // stocke le token CinetPay (à renommer plus tard)
+        fedapayTransactionId: paymentToken,
         status: 'PENDING_PAYMENT',
       },
     });
@@ -158,12 +171,12 @@ export const createTransfer = async (
       paymentUrl,
       amounts: {
         amountEur: amounts.amountEur.toString(),
+        totalAmountEur: amounts.totalAmountEur.toString(),
+        cardFeeRate: amounts.cardFeeRate.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
-        cardFeeRate: amounts.cardFeeRate.toString(),
-        cardFeeEur: amounts.cardFeeEur.toString(),
-        totalAmountEur: amounts.totalAmountEur.toString(),
         grossAmountXof: amounts.grossAmountXof.toString(),
         amountXof: amounts.amountXof.toString(),
       },

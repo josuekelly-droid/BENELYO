@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from '../utils/errors';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { createTransfer, computeAmounts } from '../services/transaction.service';
+import { createTransfer, computeAmountsFromTotal } from '../services/transaction.service';
 import {
   createTransferSchema,
   transactionIdParamSchema,
@@ -10,8 +10,9 @@ import {
 import { prisma } from '../lib/prisma';
 
 // Schéma de validation pour la simulation (route publique)
+// ✅ Modèle B : on attend totalEur (budget carte)
 const simulateSchema = z.object({
-  amountEur: z
+  totalEur: z
     .number({ message: 'Montant requis' })
     .positive('Montant invalide')
     .finite('Montant invalide'),
@@ -24,22 +25,21 @@ export const simulateTransfer = async (
   next: NextFunction
 ) => {
   try {
-    const { amountEur } = simulateSchema.parse(req.body);
-    const amounts = await computeAmounts(amountEur);
+    const { totalEur } = simulateSchema.parse(req.body);
+    const amounts = await computeAmountsFromTotal(totalEur);
 
     res.json({
       success: true,
       data: {
         amountEur: amounts.amountEur.toString(),
+        totalAmountEur: amounts.totalAmountEur.toString(),
+        cardFeeRate: amounts.cardFeeRate.toString(),
+        cardFeeEur: amounts.cardFeeEur.toString(),
         commissionEur: amounts.commissionEur.toString(),
         netAmountEur: amounts.netAmountEur.toString(),
         exchangeRate: amounts.exchangeRate.toString(),
-        amountXof: amounts.amountXof.toString(),
-        // ✅ nouveaux champs gross-up
-        cardFeeRate: amounts.cardFeeRate.toString(),
-        cardFeeEur: amounts.cardFeeEur.toString(),
-        totalAmountEur: amounts.totalAmountEur.toString(),
         grossAmountXof: amounts.grossAmountXof.toString(),
+        amountXof: amounts.amountXof.toString(),
       },
     });
   } catch (err) {
@@ -58,7 +58,7 @@ export const createTransferHandler = async (
     const result = await createTransfer(
       req.user!.userId,
       data.beneficiaryId,
-      data.amountEur
+      data.totalEur   // ✅ Modèle B
     );
     res.status(201).json({ success: true, data: result });
   } catch (err) {

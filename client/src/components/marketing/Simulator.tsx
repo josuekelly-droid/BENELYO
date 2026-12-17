@@ -13,57 +13,54 @@ const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? r.toString() : r.toFixed(1);
 };
-
-// ✅ Safe formatters — jamais de NaN
-const fmtEur = (n: string | number | undefined | null) => {
-  const val = Number(n);
-  return Number.isFinite(val)
-    ? val.toLocaleString('fr-FR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
+const fmtEur = (n?: string | number) => {
+  const v = Number(n);
+  return Number.isFinite(v)
+    ? v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : '0,00';
 };
-const fmtXof = (n: string | number | undefined | null) => {
-  const val = Number(n);
-  return Number.isFinite(val)
-    ? Math.round(val).toLocaleString('fr-FR')
-    : '0';
+const fmtXof = (n?: string | number) => {
+  const v = Number(n);
+  return Number.isFinite(v) ? Math.round(v).toLocaleString('fr-FR') : '0';
 };
 
 export function Simulator() {
-  // ✅ Limites dynamiques depuis la DB
   const settings = usePublicSettings();
-  const MIN_AMOUNT = settings?.minAmount ?? 50;
-  const MAX_AMOUNT = settings?.maxAmount ?? 3000;
+  const MIN_SENT = settings?.minAmount ?? 50;
+  const MAX_SENT = settings?.maxAmount ?? 3000;
+  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
+  const commissionRate = settings?.commissionRate ?? 0.055;
 
-  const [amountInput, setAmountInput] = useState('50');
+  // ✅ Bornes en TOTAL (budget carte)
+  const minTotal = Math.ceil((MIN_SENT / (1 - cardFeeRate)) * 100) / 100;
+  const maxTotal = Math.floor((MAX_SENT / (1 - cardFeeRate)) * 100) / 100;
+
+  const [amountInput, setAmountInput] = useState('100');
   const [operator, setOperator] = useState<Operator>('MTN MoMo');
 
   const parsedAmount = Number.parseFloat(amountInput.replace(',', '.'));
-  const isBelowMin = Number.isFinite(parsedAmount) && parsedAmount < MIN_AMOUNT;
-  const isAboveMax = Number.isFinite(parsedAmount) && parsedAmount > MAX_AMOUNT;
-  const isInvalid =
-    !Number.isFinite(parsedAmount) || isBelowMin || isAboveMax;
+  const isBelowMin = Number.isFinite(parsedAmount) && parsedAmount < minTotal;
+  const isAboveMax = Number.isFinite(parsedAmount) && parsedAmount > maxTotal;
+  const isInvalid = !Number.isFinite(parsedAmount) || isBelowMin || isAboveMax;
 
-  // On n'appelle le backend QUE si le montant est valide
+  // ✅ Envoie totalEur (pas amountEur)
   const { data: simulation, loading, error } = useSimulation(
     isInvalid ? null : parsedAmount
   );
 
-  // ✅ Fallbacks anti-NaN
+  const totalAmountEur = simulation?.totalAmountEur ?? '0';
+  const amountEur = simulation?.amountEur ?? '0';
   const cardFeeEur = simulation?.cardFeeEur ?? '0';
-  const totalAmountEur =
-    simulation?.totalAmountEur ?? simulation?.amountEur ?? '0';
+  const commissionEur = simulation?.commissionEur ?? '0';
+  const netAmountEur = simulation?.netAmountEur ?? '0';
+  const amountXof = simulation?.amountXof ?? '0';
+  const exchangeRate = simulation?.exchangeRate ?? settings?.exchangeRate ?? 650;
 
-  const hasCardFee = Number(cardFeeEur) > 0;
-  const commissionPct = simulation
-    ? (Number(simulation.commissionEur) / Number(simulation.amountEur)) * 100
-    : 0;
-  const cardFeePct = simulation ? Number(simulation.cardFeeRate ?? 0) * 100 : 0;
+  const registerHref = `/register?total=${parsedAmount || 0}&operator=${operator.replace(' ', '_')}`;
 
-  // URL de redirection avec contexte préservé
-  const registerHref = `/register?amount=${parsedAmount || 0}&operator=${operator.replace(' ', '_')}`;
+  const presets = [Math.ceil(minTotal), 100, 250, 500].filter(
+    (v) => v >= minTotal && v <= maxTotal
+  );
 
   return (
     <div className="mt-8 rounded-3xl border border-border bg-surface-1 p-6 shadow-[0_12px_40px_-16px_rgba(17,17,17,0.08)] md:p-7">
@@ -74,30 +71,25 @@ export function Simulator() {
         </span>
         <span className="rounded-full bg-accent/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-accent">
           {simulation
-            ? `1 € = ${fmtXof(simulation.exchangeRate)} XOF`
+            ? `1 € = ${fmtXof(exchangeRate)} XOF`
             : 'Calcul live'}
         </span>
       </div>
 
-      {/* Input montant */}
-      <label
-        htmlFor="sim-amount"
-        className="mb-2 block text-[12px] font-medium text-muted"
-      >
-        Vous envoyez (min. {MIN_AMOUNT} €)
+      {/* Input total */}
+      <label htmlFor="sim-amount" className="mb-2 block text-[12px] font-medium text-muted">
+        Vous payez (total carte, min. {fmtEur(minTotal)} €)
       </label>
       <div
         className={`flex items-center justify-between rounded-2xl border bg-background px-4 py-3 transition-colors ${
-          isInvalid
-            ? 'border-danger/60'
-            : 'border-border focus-within:border-accent'
+          isInvalid ? 'border-danger/60' : 'border-border focus-within:border-accent'
         }`}
       >
         <input
           id="sim-amount"
           type="number"
-          min={MIN_AMOUNT}
-          max={MAX_AMOUNT}
+          min={minTotal}
+          max={maxTotal}
           step={10}
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
@@ -110,17 +102,16 @@ export function Simulator() {
         </span>
       </div>
 
-      {/* Message d'erreur */}
       {isInvalid && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
         <p id="sim-error" className="mt-2 text-[12px] text-danger">
-          {isBelowMin && `Minimum ${MIN_AMOUNT} € par transfert`}
-          {isAboveMax && `Maximum ${MAX_AMOUNT} € par transfert`}
+          {isBelowMin && `Minimum ${fmtEur(minTotal)} € au total`}
+          {isAboveMax && `Maximum ${fmtEur(maxTotal)} € au total`}
         </p>
       )}
 
       {/* Presets */}
       <div className="mt-3 flex flex-wrap gap-2">
-        {[50, 100, 250, 500].map((preset) => (
+        {presets.map((preset) => (
           <button
             key={preset}
             type="button"
@@ -139,59 +130,32 @@ export function Simulator() {
       {/* Détail — vient du BACKEND */}
       <div className="my-5 space-y-2 border-y border-dashed border-border-strong py-4 font-mono text-[12px]">
         <div className="flex justify-between text-muted">
-          <span>Montant envoyé</span>
-          <span>
-            {loading || !simulation ? (
-              <Shimmer />
-            ) : (
-              `${fmtEur(simulation.amountEur)} €`
-            )}
-          </span>
+          <span>Total débité</span>
+          <span>{loading || !simulation ? <Shimmer /> : `${fmtEur(totalAmountEur)} €`}</span>
         </div>
         <div className="flex justify-between text-muted">
-          <span>
-            Frais de service
-            {commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
-          </span>
-          <span>
-            {loading || !simulation ? (
-              <Shimmer />
-            ) : (
-              `− ${fmtEur(simulation.commissionEur)} €`
-            )}
-          </span>
+          <span>dont frais carte · {fmtPct(cardFeeRate * 100)} %</span>
+          <span>{loading || !simulation ? <Shimmer /> : `+ ${fmtEur(cardFeeEur)} €`}</span>
+        </div>
+        <div className="flex justify-between text-foreground font-medium border-t border-border pt-2">
+          <span>Montant envoyé</span>
+          <span>{loading || !simulation ? <Shimmer /> : `${fmtEur(amountEur)} €`}</span>
+        </div>
+        <div className="flex justify-between text-muted">
+          <span>Frais de service · {fmtPct(commissionRate * 100)} %</span>
+          <span>{loading || !simulation ? <Shimmer /> : `− ${fmtEur(commissionEur)} €`}</span>
         </div>
         <div className="flex justify-between text-muted">
           <span>Montant converti</span>
-          <span>
-            {loading || !simulation ? (
-              <Shimmer />
-            ) : (
-              `${fmtEur(simulation.netAmountEur)} €`
-            )}
-          </span>
+          <span>{loading || !simulation ? <Shimmer /> : `${fmtEur(netAmountEur)} €`}</span>
         </div>
-
-        {/* ✅ Frais carte + total à payer (seulement si gross-up actif) */}
-        {simulation && !loading && hasCardFee && (
-          <>
-            <div className="my-2 h-px bg-border" />
-            <div className="flex justify-between text-muted">
-              <span>
-                Frais carte bancaire
-                {cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
-              </span>
-              <span>+ {fmtEur(cardFeeEur)} €</span>
-            </div>
-            <div className="flex justify-between border-t border-border pt-2.5 text-foreground font-semibold">
-              <span>Total à payer</span>
-              <span className="tabular-nums">{fmtEur(totalAmountEur)} €</span>
-            </div>
-          </>
-        )}
+        <div className="flex justify-between text-muted">
+          <span>Taux appliqué</span>
+          <span>{loading || !simulation ? <Shimmer /> : `${fmtXof(exchangeRate)} XOF/€`}</span>
+        </div>
       </div>
 
-      {/* Montant final + opérateur */}
+      {/* Montant reçu + opérateur */}
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
@@ -204,7 +168,7 @@ export function Simulator() {
               <span className="text-[16px] text-danger">{error}</span>
             ) : simulation ? (
               <>
-                {fmtXof(simulation.amountXof)}
+                {fmtXof(amountXof)}
                 <span className="text-[14px]">XOF</span>
               </>
             ) : (
@@ -231,21 +195,17 @@ export function Simulator() {
         </div>
       </div>
 
-      {/* CTA — désactivé si invalide */}
+      {/* CTA */}
       <Link
         href={isInvalid ? '#' : registerHref}
         aria-disabled={isInvalid}
         className={isInvalid ? 'pointer-events-none block opacity-50' : 'block'}
       >
-        <Button
-          size="lg"
-          className="w-full rounded-xl"
-          disabled={isInvalid || loading}
-        >
+        <Button size="lg" className="w-full rounded-xl" disabled={isInvalid || loading}>
           {isInvalid
             ? 'Entrez un montant valide'
             : simulation
-            ? `Virer ${fmtEur(totalAmountEur)} € vers ${operator}`
+            ? `Payer ${fmtEur(totalAmountEur)} € vers ${operator}`
             : 'Chargement…'}
           {!isInvalid && simulation && <ArrowRight className="h-4 w-4" />}
         </Button>
@@ -255,7 +215,5 @@ export function Simulator() {
 }
 
 function Shimmer() {
-  return (
-    <span className="inline-block h-3 w-16 animate-pulse rounded bg-surface-3" />
-  );
+  return <span className="inline-block h-3 w-16 animate-pulse rounded bg-surface-3" />;
 }

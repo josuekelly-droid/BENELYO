@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const createTransferSchema = z.object({
   beneficiaryId: z.string().uuid(),
-  amountEur: z.number().positive(),
+  totalEur: z.number().positive().finite(),
 });
 
 export const transactionIdParamSchema = z.object({

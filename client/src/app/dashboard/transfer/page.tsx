@@ -20,24 +20,21 @@ type Beneficiary = {
 
 type Simulation = {
   amountEur: string;
+  totalAmountEur?: string;
+  cardFeeRate?: string;
+  cardFeeEur?: string;
   commissionEur: string;
   netAmountEur: string;
   exchangeRate: string;
-  amountXof: string;
-  // Optionnels côté type pour tolérer un backend pas encore migré
-  cardFeeRate?: string;
-  cardFeeEur?: string;
-  totalAmountEur?: string;
   grossAmountXof?: string;
+  amountXof: string;
 };
 
 const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? r.toString() : r.toFixed(1);
 };
-
-// ✅ Safe number formatters — ne renvoient jamais NaN
-const fmtEur = (n: string | number | undefined | null) => {
+const fmtEur = (n?: string | number | null) => {
   const val = Number(n);
   return Number.isFinite(val)
     ? val.toLocaleString('fr-FR', {
@@ -46,25 +43,32 @@ const fmtEur = (n: string | number | undefined | null) => {
       })
     : '0,00';
 };
-const fmtXof = (n: string | number | undefined | null) => {
+const fmtXof = (n?: string | number | null) => {
   const val = Number(n);
-  return Number.isFinite(val)
-    ? Math.round(val).toLocaleString('fr-FR')
-    : '0';
+  return Number.isFinite(val) ? Math.round(val).toLocaleString('fr-FR') : '0';
 };
 
 export default function TransferPage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
-  const MIN_AMOUNT = settings?.minAmount ?? 50;
-  const MAX_AMOUNT = settings?.maxAmount ?? 3000;
+
+  // Bornes « montant envoyé »
+  const MIN_SENT = settings?.minAmount ?? 50;
+  const MAX_SENT = settings?.maxAmount ?? 3000;
+  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
+  const commissionRate = settings?.commissionRate ?? 0.055;
+
+  // ✅ Bornes converties en « total payé » (modèle B)
+  const minTotal = Math.ceil((MIN_SENT / (1 - cardFeeRate)) * 100) / 100;
+  const maxTotal = Math.floor((MAX_SENT / (1 - cardFeeRate)) * 100) / 100;
 
   const [step, setStep] = useState<1 | 2>(1);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [loadingBenefs, setLoadingBenefs] = useState(true);
 
-  const [amount, setAmount] = useState<string>('50');
+  // Input = TOTAL payé par carte
+  const [totalInput, setTotalInput] = useState<string>('100');
   const [selectedBenefId, setSelectedBenefId] = useState<string>('');
 
   const [simulation, setSimulation] = useState<Simulation | null>(null);
@@ -86,15 +90,16 @@ export default function TransferPage() {
       .finally(() => setLoadingBenefs(false));
   }, []);
 
+  // ✅ Simulation sur totalEur (modèle B)
   useEffect(() => {
-    const numAmount = parseFloat(amount);
-    if (!numAmount || numAmount < MIN_AMOUNT || numAmount > MAX_AMOUNT) {
+    const numAmount = parseFloat(totalInput);
+    if (!numAmount || numAmount < minTotal || numAmount > maxTotal) {
       setSimulation(null);
       setSimError(
-        numAmount < MIN_AMOUNT
-          ? `Minimum ${MIN_AMOUNT} €`
-          : numAmount > MAX_AMOUNT
-          ? `Maximum ${MAX_AMOUNT.toLocaleString('fr-FR')} €`
+        numAmount < minTotal
+          ? `Minimum ${fmtEur(minTotal)} € au total`
+          : numAmount > maxTotal
+          ? `Maximum ${fmtEur(maxTotal)} € au total`
           : null
       );
       return;
@@ -105,7 +110,7 @@ export default function TransferPage() {
       setSimError(null);
       try {
         const { data } = await api.post('/transactions/simulate', {
-          amountEur: numAmount,
+          totalEur: numAmount,
         });
         setSimulation(data.data);
       } catch (err: any) {
@@ -117,7 +122,7 @@ export default function TransferPage() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [amount, MIN_AMOUNT, MAX_AMOUNT]);
+  }, [totalInput, minTotal, maxTotal]);
 
   const handleGoToStep2 = () => {
     if (!simulation || !selectedBenefId) return;
@@ -132,7 +137,7 @@ export default function TransferPage() {
     try {
       const { data } = await api.post('/transactions', {
         beneficiaryId: selectedBenefId,
-        amountEur: Number(amount),
+        totalEur: Number(totalInput),
       });
 
       if (data.data.paymentUrl) {
@@ -159,15 +164,16 @@ export default function TransferPage() {
   }
 
   // ✅ Fallbacks anti-NaN
+  const totalAmountEur = simulation?.totalAmountEur ?? totalInput;
+  const amountEur = simulation?.amountEur ?? '0';
   const cardFeeEur = simulation?.cardFeeEur ?? '0';
-  const totalAmountEur =
-    simulation?.totalAmountEur ?? simulation?.amountEur ?? '0';
+  const commissionEur = simulation?.commissionEur ?? '0';
+  const netAmountEur = simulation?.netAmountEur ?? '0';
+  const amountXof = simulation?.amountXof ?? '0';
+  const exchangeRate = simulation?.exchangeRate ?? settings?.exchangeRate ?? 650;
 
-  const hasCardFee = Number(cardFeeEur) > 0;
-  const commissionPct = simulation
-    ? (Number(simulation.commissionEur) / Number(simulation.amountEur)) * 100
-    : 0;
-  const cardFeePct = simulation ? Number(simulation.cardFeeRate ?? 0) * 100 : 0;
+  const cardFeePct = Number(simulation?.cardFeeRate ?? cardFeeRate) * 100;
+  const commissionPct = Number(commissionRate) * 100;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -200,7 +206,7 @@ export default function TransferPage() {
 
         <div className="rounded-3xl border border-border bg-surface-1 overflow-hidden">
           <AnimatePresence mode="wait">
-            {/* ÉTAPE 1 */}
+            {/* ================= ÉTAPE 1 ================= */}
             {step === 1 && (
               <motion.div
                 key="step1"
@@ -213,55 +219,64 @@ export default function TransferPage() {
                 <div className="grid md:grid-cols-2 gap-10">
                   <div>
                     <label className="mb-2 block text-[14px] font-medium">
-                      Montant à envoyer (€)
+                      Total à payer (€)
                     </label>
                     <div className="relative">
                       <input
                         type="number"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
+                        value={totalInput}
+                        onChange={(e) => setTotalInput(e.target.value)}
                         className="flex h-16 w-full rounded-2xl border border-border bg-background px-5 font-mono text-3xl font-bold tracking-tight text-foreground outline-none focus:border-accent"
                       />
                       <span className="absolute right-5 top-1/2 -translate-y-1/2 font-mono text-muted">EUR</span>
                     </div>
+                    <p className="mt-1.5 text-[11px] text-muted-2">
+                      Ce montant sera débité de votre carte (frais inclus). Min. {fmtEur(minTotal)} €
+                    </p>
                     {simError && <p className="mt-2 text-[12px] text-danger">{simError}</p>}
 
                     {simulation && (
                       <div className="mt-6 space-y-2.5 rounded-xl border border-border bg-background p-4 text-[13px]">
                         <div className="flex justify-between">
-                          <span className="text-muted">Montant envoyé</span>
-                          <span className="font-mono font-medium tabular-nums">{fmtEur(simulation.amountEur)} €</span>
+                          <span className="text-muted">Total débité</span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {fmtEur(totalAmountEur)} €
+                          </span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">
-                            Frais de service{commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
+                            dont frais carte · {fmtPct(cardFeePct)} %
                           </span>
-                          <span className="font-mono font-medium tabular-nums text-muted">− {fmtEur(simulation.commissionEur)} €</span>
+                          <span className="font-mono font-medium tabular-nums text-muted">
+                            + {fmtEur(cardFeeEur)} €
+                          </span>
+                        </div>
+                        <div className="flex justify-between border-t border-border pt-2.5">
+                          <span className="text-foreground font-semibold">Montant envoyé</span>
+                          <span className="font-mono font-bold tabular-nums text-foreground">
+                            {fmtEur(amountEur)} €
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted">
+                            Frais de service · {fmtPct(commissionPct)} %
+                          </span>
+                          <span className="font-mono font-medium tabular-nums text-muted">
+                            − {fmtEur(commissionEur)} €
+                          </span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">Montant converti</span>
-                          <span className="font-mono font-medium tabular-nums">{fmtEur(simulation.netAmountEur)} €</span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {fmtEur(netAmountEur)} €
+                          </span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted">Taux appliqué</span>
-                          <span className="font-mono font-medium tabular-nums">{fmtXof(simulation.exchangeRate)} XOF/€</span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {fmtXof(exchangeRate)} XOF/€
+                          </span>
                         </div>
-
-                        {hasCardFee && (
-                          <>
-                            <div className="my-2 h-px bg-border" />
-                            <div className="flex justify-between">
-                              <span className="text-muted">
-                                Frais carte bancaire{cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
-                              </span>
-                              <span className="font-mono font-medium tabular-nums">+ {fmtEur(cardFeeEur)} €</span>
-                            </div>
-                            <div className="flex justify-between border-t border-border pt-2.5">
-                              <span className="text-foreground font-semibold">Total à payer</span>
-                              <span className="font-mono font-bold tabular-nums text-foreground">{fmtEur(totalAmountEur)} €</span>
-                            </div>
-                          </>
-                        )}
                       </div>
                     )}
 
@@ -271,7 +286,7 @@ export default function TransferPage() {
                           Le bénéficiaire reçoit
                         </p>
                         <p className="mt-1 font-mono text-[24px] font-bold leading-none tracking-tight text-accent tabular-nums">
-                          {fmtXof(simulation.amountXof)} <span className="text-[14px]">XOF</span>
+                          {fmtXof(amountXof)} <span className="text-[14px]">XOF</span>
                         </p>
                       </div>
                     )}
@@ -315,7 +330,7 @@ export default function TransferPage() {
               </motion.div>
             )}
 
-            {/* ÉTAPE 2 */}
+            {/* ================= ÉTAPE 2 ================= */}
             {step === 2 && simulation && selectedBenef && (
               <motion.div
                 key="step2"
@@ -335,7 +350,7 @@ export default function TransferPage() {
                   <div className="text-center mb-8">
                     <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted mb-2">Récapitulatif</p>
                     <p className="font-mono text-4xl font-bold tracking-tight mb-1 tabular-nums">
-                      {fmtXof(simulation.amountXof)} <span className="text-lg text-muted">XOF</span>
+                      {fmtXof(amountXof)} <span className="text-lg text-muted">XOF</span>
                     </p>
                     <p className="text-[14px] text-muted">
                       à recevoir par <span className="font-medium text-foreground">{selectedBenef.firstName} {selectedBenef.lastName}</span>
@@ -345,37 +360,33 @@ export default function TransferPage() {
                   <div className="rounded-2xl border border-border bg-background divide-y divide-border">
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Montant envoyé</span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(simulation.amountEur)} €</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(amountEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">
-                        Frais de service{commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
+                        Frais de service · {fmtPct(commissionPct)} %
                       </span>
-                      <span className="font-mono text-[14px] text-muted tabular-nums">− {fmtEur(simulation.commissionEur)} €</span>
+                      <span className="font-mono text-[14px] text-muted tabular-nums">− {fmtEur(commissionEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Montant converti</span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(simulation.netAmountEur)} €</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtEur(netAmountEur)} €</span>
                     </div>
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Taux appliqué</span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtXof(simulation.exchangeRate)} XOF/€</span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">{fmtXof(exchangeRate)} XOF/€</span>
                     </div>
 
-                    {hasCardFee && (
-                      <>
-                        <div className="flex justify-between p-4 bg-surface-1/50">
-                          <span className="text-[13px] text-muted">
-                            Frais carte bancaire{cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
-                          </span>
-                          <span className="font-mono text-[14px] font-medium tabular-nums">+ {fmtEur(cardFeeEur)} €</span>
-                        </div>
-                        <div className="flex justify-between p-4 bg-accent/5">
-                          <span className="text-[14px] font-semibold text-foreground">Total à payer</span>
-                          <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">{fmtEur(totalAmountEur)} €</span>
-                        </div>
-                      </>
-                    )}
+                    <div className="flex justify-between p-4 bg-surface-1/50">
+                      <span className="text-[13px] text-muted">
+                        Frais carte bancaire · {fmtPct(cardFeePct)} %
+                      </span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums">+ {fmtEur(cardFeeEur)} €</span>
+                    </div>
+                    <div className="flex justify-between p-4 bg-accent/5">
+                      <span className="text-[14px] font-semibold text-foreground">Total à payer</span>
+                      <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">{fmtEur(totalAmountEur)} €</span>
+                    </div>
 
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Opérateur</span>

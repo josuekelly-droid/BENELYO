@@ -9,6 +9,28 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 type Operator = 'MTN MoMo' | 'Moov Money';
 
+const fmtPct = (v: number) => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1);
+};
+
+// ✅ Safe formatters — jamais de NaN
+const fmtEur = (n: string | number | undefined | null) => {
+  const val = Number(n);
+  return Number.isFinite(val)
+    ? val.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : '0,00';
+};
+const fmtXof = (n: string | number | undefined | null) => {
+  const val = Number(n);
+  return Number.isFinite(val)
+    ? Math.round(val).toLocaleString('fr-FR')
+    : '0';
+};
+
 export function Simulator() {
   // ✅ Limites dynamiques depuis la DB
   const settings = usePublicSettings();
@@ -29,13 +51,16 @@ export function Simulator() {
     isInvalid ? null : parsedAmount
   );
 
-  const formatEur = (val: string | number) =>
-    Number(val).toLocaleString('fr-FR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  const formatXof = (val: string | number) =>
-    Math.round(Number(val)).toLocaleString('fr-FR');
+  // ✅ Fallbacks anti-NaN
+  const cardFeeEur = simulation?.cardFeeEur ?? '0';
+  const totalAmountEur =
+    simulation?.totalAmountEur ?? simulation?.amountEur ?? '0';
+
+  const hasCardFee = Number(cardFeeEur) > 0;
+  const commissionPct = simulation
+    ? (Number(simulation.commissionEur) / Number(simulation.amountEur)) * 100
+    : 0;
+  const cardFeePct = simulation ? Number(simulation.cardFeeRate ?? 0) * 100 : 0;
 
   // URL de redirection avec contexte préservé
   const registerHref = `/register?amount=${parsedAmount || 0}&operator=${operator.replace(' ', '_')}`;
@@ -49,18 +74,23 @@ export function Simulator() {
         </span>
         <span className="rounded-full bg-accent/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-accent">
           {simulation
-            ? `1 € = ${formatXof(simulation.exchangeRate)} XOF`
+            ? `1 € = ${fmtXof(simulation.exchangeRate)} XOF`
             : 'Calcul live'}
         </span>
       </div>
 
       {/* Input montant */}
-      <label htmlFor="sim-amount" className="mb-2 block text-[12px] font-medium text-muted">
+      <label
+        htmlFor="sim-amount"
+        className="mb-2 block text-[12px] font-medium text-muted"
+      >
         Vous envoyez (min. {MIN_AMOUNT} €)
       </label>
       <div
         className={`flex items-center justify-between rounded-2xl border bg-background px-4 py-3 transition-colors ${
-          isInvalid ? 'border-danger/60' : 'border-border focus-within:border-accent'
+          isInvalid
+            ? 'border-danger/60'
+            : 'border-border focus-within:border-accent'
         }`}
       >
         <input
@@ -80,7 +110,7 @@ export function Simulator() {
         </span>
       </div>
 
-      {/* Message d'erreur (validation locale) */}
+      {/* Message d'erreur */}
       {isInvalid && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
         <p id="sim-error" className="mt-2 text-[12px] text-danger">
           {isBelowMin && `Minimum ${MIN_AMOUNT} € par transfert`}
@@ -109,12 +139,25 @@ export function Simulator() {
       {/* Détail — vient du BACKEND */}
       <div className="my-5 space-y-2 border-y border-dashed border-border-strong py-4 font-mono text-[12px]">
         <div className="flex justify-between text-muted">
-          <span>Frais BENELYO</span>
+          <span>Montant envoyé</span>
           <span>
             {loading || !simulation ? (
               <Shimmer />
             ) : (
-              `− ${formatEur(simulation.commissionEur)} €`
+              `${fmtEur(simulation.amountEur)} €`
+            )}
+          </span>
+        </div>
+        <div className="flex justify-between text-muted">
+          <span>
+            Frais de service
+            {commissionPct > 0 && ` (${fmtPct(commissionPct)} %)`}
+          </span>
+          <span>
+            {loading || !simulation ? (
+              <Shimmer />
+            ) : (
+              `− ${fmtEur(simulation.commissionEur)} €`
             )}
           </span>
         </div>
@@ -124,10 +167,28 @@ export function Simulator() {
             {loading || !simulation ? (
               <Shimmer />
             ) : (
-              `${formatEur(simulation.netAmountEur)} €`
+              `${fmtEur(simulation.netAmountEur)} €`
             )}
           </span>
         </div>
+
+        {/* ✅ Frais carte + total à payer (seulement si gross-up actif) */}
+        {simulation && !loading && hasCardFee && (
+          <>
+            <div className="my-2 h-px bg-border" />
+            <div className="flex justify-between text-muted">
+              <span>
+                Frais carte bancaire
+                {cardFeePct > 0 && ` (${fmtPct(cardFeePct)} %)`}
+              </span>
+              <span>+ {fmtEur(cardFeeEur)} €</span>
+            </div>
+            <div className="flex justify-between border-t border-border pt-2.5 text-foreground font-semibold">
+              <span>Total à payer</span>
+              <span className="tabular-nums">{fmtEur(totalAmountEur)} €</span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Montant final + opérateur */}
@@ -143,7 +204,7 @@ export function Simulator() {
               <span className="text-[16px] text-danger">{error}</span>
             ) : simulation ? (
               <>
-                {formatXof(simulation.amountXof)}
+                {fmtXof(simulation.amountXof)}
                 <span className="text-[14px]">XOF</span>
               </>
             ) : (
@@ -176,12 +237,16 @@ export function Simulator() {
         aria-disabled={isInvalid}
         className={isInvalid ? 'pointer-events-none block opacity-50' : 'block'}
       >
-        <Button size="lg" className="w-full rounded-xl" disabled={isInvalid || loading}>
+        <Button
+          size="lg"
+          className="w-full rounded-xl"
+          disabled={isInvalid || loading}
+        >
           {isInvalid
             ? 'Entrez un montant valide'
             : simulation
-              ? `Virer ${formatEur(simulation.amountEur)} € vers ${operator}`
-              : 'Chargement…'}
+            ? `Virer ${fmtEur(totalAmountEur)} € vers ${operator}`
+            : 'Chargement…'}
           {!isInvalid && simulation && <ArrowRight className="h-4 w-4" />}
         </Button>
       </Link>
@@ -189,7 +254,6 @@ export function Simulator() {
   );
 }
 
-// Petit shimmer pour les valeurs en chargement
 function Shimmer() {
   return (
     <span className="inline-block h-3 w-16 animate-pulse rounded bg-surface-3" />

@@ -10,6 +10,9 @@ export type Simulation = {
   exchangeRate: string;
   grossAmountXof: string;
   amountXof: string;
+  cardFeeRate?: string;
+  cardFeeEur?: string;
+  totalAmountEur?: string;
 };
 
 type State = {

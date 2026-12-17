@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 export type PublicSettings = {
   exchangeRate: number;
   commissionRate: number;
+  cardFeeRate: number;
   minAmount: number;
   maxAmount: number;
 };
@@ -13,8 +14,9 @@ export type PublicSettings = {
 const FALLBACK: PublicSettings = {
   exchangeRate: 650,
   commissionRate: 0.02,
+  cardFeeRate: 0.035,
   minAmount: 50,
-  maxAmount: 3000,
+  maxAmount: 3300,
 };
 
 export function usePublicSettings() {

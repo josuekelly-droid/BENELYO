@@ -6,8 +6,13 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
-// Montant fictif utilisé pour le mockup marketing (constante d'exemple)
+// Montant fictif utilisé pour le mockup marketing
 const EXAMPLE_AMOUNT_EUR = 50;
+
+const fmtPct = (v: number) => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1);
+};
 
 export function TransferReceipt() {
   const prefersReducedMotion = useReducedMotion();
@@ -15,12 +20,24 @@ export function TransferReceipt() {
 
   // ✅ Valeurs dynamiques — cohérentes avec le simulateur et le header
   const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.02;
-  const commissionPercent = Math.round(commissionRate * 100);
+  const commissionRate = settings?.commissionRate ?? 0.055;
+  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
 
-  const feeEur = EXAMPLE_AMOUNT_EUR * commissionRate;
-  const netEur = EXAMPLE_AMOUNT_EUR - feeEur;
-  const receivedXof = Math.round(netEur * rate);
+  const commissionPct = commissionRate * 100;
+  const cardFeePct = cardFeeRate * 100;
+
+  // ===== Calculs =====
+  const amountEur = EXAMPLE_AMOUNT_EUR;
+  const commissionEur = amountEur * commissionRate;
+  const netAmountEur = amountEur - commissionEur;
+  const receivedXof = Math.floor(netAmountEur * rate);
+
+  // Gross-up : total débité = montant / (1 - cardFeeRate), arrondi supérieur
+  // (50 / 0.965 = 51.8134… → 51.82)
+  const totalAmountEur =
+    Math.ceil((amountEur / (1 - cardFeeRate)) * 100) / 100;
+  const cardFeeEur =
+    Math.round((totalAmountEur - amountEur) * 100) / 100;
 
   const fmtEur = (n: number) =>
     n.toLocaleString('fr-FR', {
@@ -32,7 +49,13 @@ export function TransferReceipt() {
   return (
     <div
       role="img"
-      aria-label={`Exemple de reçu de transfert : ${EXAMPLE_AMOUNT_EUR} € envoyés depuis la France, ${fmtXof(receivedXof)} XOF reçus au Bénin via MTN MoMo`}
+      aria-label={`Exemple de reçu de transfert : ${fmtEur(
+        totalAmountEur
+      )} € débités (${fmtEur(
+        amountEur
+      )} € envoyés + frais carte), ${fmtXof(
+        receivedXof
+      )} XOF reçus au Bénin via MTN MoMo`}
       className="relative mx-auto w-full max-w-[400px] pb-6 pt-4"
     >
       <motion.div
@@ -60,7 +83,7 @@ export function TransferReceipt() {
           <span>Bénin · arrivée</span>
         </div>
 
-        {/* En-tête dentelé du bordereau */}
+        {/* En-tête dentelé */}
         <div className="relative">
           <div className="h-2.5 rounded-t-xl bg-[#171813]" />
           <svg
@@ -76,9 +99,9 @@ export function TransferReceipt() {
           </svg>
         </div>
 
-        {/* Corps papier du reçu */}
+        {/* Corps papier */}
         <div className="relative overflow-hidden rounded-b-2xl border border-[#e2ded3] border-t-0 bg-[#f3f0e7] px-7 pb-8 pt-6 text-[#171813] shadow-[0_24px_60px_-20px_rgba(17,17,17,0.16)]">
-          {/* Texture papier — grain subtil */}
+          {/* Texture papier */}
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.035]"
             style={{
@@ -88,7 +111,7 @@ export function TransferReceipt() {
             }}
           />
 
-          {/* Header logo + référence */}
+          {/* Header logo + ref */}
           <div className="relative flex items-start justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#171813]">
@@ -106,18 +129,17 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
-          {/* Montant principal + badge Livré */}
+          {/* Hero : Total débité + badge */}
           <div className="relative flex items-end justify-between">
             <div>
               <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6d6c65]">
-                Montant débité
+                Total débité
               </p>
               <p className="font-mono text-[32px] font-black leading-none tracking-[-0.04em] tabular-nums">
-                {fmtEur(EXAMPLE_AMOUNT_EUR)} €
+                {fmtEur(totalAmountEur)} €
               </p>
             </div>
-            {/* Vert "Livré" volontairement plus sombre que --color-success
-                pour contraster sur le papier crème #f3f0e7 */}
+            {/* Vert "Livré" — plus sombre que --color-success pour contraster */}
             <div className="mb-0.5 flex items-center gap-1.5 rounded-full border border-[#17834f]/30 bg-[#17834f]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#17643e]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#17834f]" />
               Livré
@@ -126,22 +148,44 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
-          {/* Détail frais / conversion / taux — dynamique */}
+          {/* Décomposition du total débité */}
           <div className="relative space-y-2.5 font-mono text-[11px]">
             <div className="flex items-baseline gap-2">
+              <span className="text-[#6d6c65]">Montant envoyé</span>
+              <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
+              <span className="font-semibold tabular-nums">
+                {fmtEur(amountEur)} €
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">
-                Frais BENELYO · {commissionPercent} %
+                Frais carte · {fmtPct(cardFeePct)} %
               </span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                {fmtEur(feeEur)} €
+                + {fmtEur(cardFeeEur)} €
+              </span>
+            </div>
+          </div>
+
+          <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
+
+          {/* Décomposition du montant envoyé (conversion) */}
+          <div className="relative space-y-2.5 font-mono text-[11px]">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[#6d6c65]">
+                Frais de service · {fmtPct(commissionPct)} %
+              </span>
+              <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
+              <span className="font-semibold tabular-nums">
+                − {fmtEur(commissionEur)} €
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">Montant converti</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                {fmtEur(netEur)} €
+                {fmtEur(netAmountEur)} €
               </span>
             </div>
             <div className="flex items-baseline gap-2">
@@ -186,7 +230,7 @@ export function TransferReceipt() {
 
           <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
-          {/* Footer carte bancaire */}
+          {/* Footer carte bancaire (neutre) */}
           <div className="relative flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-[#6d6c65]">
             <div className="flex items-center gap-2">
               <Image
@@ -198,7 +242,7 @@ export function TransferReceipt() {
               />
               <span>···· 4242</span>
             </div>
-            <span>FedaPay · sécurisé</span>
+            <span>3D Secure</span>
           </div>
         </div>
 
@@ -241,7 +285,7 @@ export function TransferReceipt() {
         </motion.div>
       </motion.div>
 
-      {/* Notification MTN flottante — style notification téléphone */}
+      {/* Notification MTN flottante */}
       <motion.div
         initial={
           prefersReducedMotion
@@ -269,7 +313,9 @@ export function TransferReceipt() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold text-white">MTN MoMo</p>
-              <p className="font-mono text-[10px] text-zinc-400">À l&apos;instant</p>
+              <p className="font-mono text-[10px] text-zinc-400">
+                À l&apos;instant
+              </p>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-zinc-300">
               Crédit reçu :{' '}

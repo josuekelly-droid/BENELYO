@@ -5,18 +5,17 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { ArrowRight, CheckCircle2, ChevronDown, ShieldCheck, Wallet } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { buttonVariants } from '@/components/ui/Button';
 import { TransferReceipt } from '@/components/marketing/TransferReceipt';
 import { Header } from '@/components/layout/Header';
 import { Simulator } from '@/components/marketing/Simulator';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
-const EXAMPLE_AMOUNT = 50;
 
-// ===== Type partagé pour les logos =====
 type Brand = {
   name: string;
+  role: string;
   src: string;
   width: number;
   height: number;
@@ -24,31 +23,47 @@ type Brand = {
   badgeClassName?: string;
 };
 
-// ===== Composant réutilisable BrandLogo =====
-function BrandLogo({ brand }: { brand: Brand }) {
-  if (brand.badgeClassName) {
-    return (
-      <div
-        className={`flex shrink-0 items-center justify-center ${brand.badgeClassName}`}
-      >
+const fmtPct = (v: number) => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1).replace('.', ',');
+};
+
+const fmtEur = (val: number) =>
+  val.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+const fmtXof = (val: number) => Math.round(val).toLocaleString('fr-FR');
+
+function InlineShimmer({ width = 'w-14', height = 'h-5' }: { width?: string; height?: string }) {
+  return (
+    <span
+      className={`inline-block ${height} ${width} animate-pulse rounded-md bg-surface-3 align-middle`}
+    />
+  );
+}
+
+function BrandCard({ brand }: { brand: Brand }) {
+  return (
+    <div className="flex h-16 min-w-[152px] shrink-0 items-center justify-center gap-3 rounded-2xl border border-border/80 bg-background px-5 shadow-[0_2px_10px_-6px_rgba(17,17,17,0.08)] transition-colors duration-200 hover:border-border-strong">
+      {brand.badgeClassName ? (
+        <div className={`flex shrink-0 items-center justify-center ${brand.badgeClassName}`}>
+          <Image
+            src={brand.src}
+            alt={brand.name}
+            width={brand.width}
+            height={brand.height}
+            className={brand.className}
+          />
+        </div>
+      ) : (
         <Image
           src={brand.src}
           alt={brand.name}
           width={brand.width}
           height={brand.height}
-          className={brand.className}
+          className={`shrink-0 ${brand.className}`}
         />
-      </div>
-    );
-  }
-  return (
-    <Image
-      src={brand.src}
-      alt={brand.name}
-      width={brand.width}
-      height={brand.height}
-      className={`shrink-0 ${brand.className}`}
-    />
+      )}
+    </div>
   );
 }
 
@@ -57,81 +72,95 @@ export default function Home() {
   const settings = usePublicSettings();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // ===== Valeurs dynamiques =====
-  const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.055;
-  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
+  const isLoading = settings === null;
 
-  const commissionPercent = commissionRate * 100;
-  const displayCommissionPct = Number.isInteger(commissionPercent)
-    ? commissionPercent
-    : commissionPercent.toFixed(1);
+  // ===== Valeurs 100 % issues de la base de données =====
+  const rate = settings?.exchangeRate;
+  const commissionRate = settings?.commissionRate;
+  const cardFeeRate = settings?.cardFeeRate;
+  const minAmount = settings?.minAmount;
 
-  const cardFeePercent = cardFeeRate * 100;
-  const displayCardFeePct = Number.isInteger(cardFeePercent)
-    ? cardFeePercent
-    : cardFeePercent.toFixed(1);
+  const displayCommissionPct =
+    commissionRate !== undefined ? fmtPct(commissionRate * 100) : undefined;
+  const displayCardFeePct =
+    cardFeeRate !== undefined ? fmtPct(cardFeeRate * 100) : undefined;
 
-  // ===== Model B =====
-  const exampleAmountSent = EXAMPLE_AMOUNT * (1 - cardFeeRate);
-  const exampleNetAmount = exampleAmountSent * (1 - commissionRate);
-  const exampleReceived = Math.floor(exampleNetAmount * rate);
+  // ===== Calcul Modèle B exact (arrondi au centime à chaque étape) =====
+  const exampleReceived = (() => {
+    if (
+      minAmount === undefined ||
+      cardFeeRate === undefined ||
+      commissionRate === undefined ||
+      rate === undefined
+    ) {
+      return undefined;
+    }
+    const amountSent = Math.floor(minAmount * (1 - cardFeeRate) * 100) / 100;
+    const commission = Math.round(amountSent * commissionRate * 100) / 100;
+    const netAmount = Math.round((amountSent - commission) * 100) / 100;
+    return Math.floor(netAmount * rate);
+  })();
 
-  const formatXof = (val: number) => val.toLocaleString('fr-FR');
-
-  // ===== Trust badges : 7 logos =====
+  // ===== Partenaires & certifications =====
   const paymentBrands: Brand[] = [
     {
       name: 'Visa',
+      role: 'Carte',
       src: '/brands/visa.svg',
       width: 82,
       height: 28,
-      className: 'h-11 w-auto brightness-0',
+      className: 'h-5 w-auto brightness-0',
     },
     {
       name: 'Mastercard',
+      role: 'Carte',
       src: '/brands/mastercard.svg',
       width: 70,
       height: 28,
-      className: 'h-9 w-auto',
+      className: 'h-7 w-auto',
     },
     {
       name: 'MTN MoMo',
+      role: 'Mobile Money',
       src: '/brands/mtn-momo.svg',
       width: 36,
       height: 36,
       className: 'h-full w-full',
-      badgeClassName: 'h-11 w-11 rounded-xl bg-[#ffcb05] p-1.5',
+      badgeClassName: 'h-9 w-9 rounded-xl bg-[#ffcb05] p-1.5',
     },
     {
       name: 'Moov Money',
+      role: 'Mobile Money',
       src: '/brands/moov-africa.png',
       width: 104,
       height: 36,
-      className: 'h-6 w-auto',
-      badgeClassName: 'h-10 rounded-xl bg-[#111111] px-3 py-1.5',
+      className: 'h-5 w-auto',
+      badgeClassName: 'h-9 rounded-xl bg-[#111111] px-3 py-1.5',
     },
     {
       name: 'CinetPay',
+      role: 'Compensation',
       src: '/brands/cinetpay.svg',
       width: 108,
       height: 24,
-      className: 'h-6 w-auto',
-      badgeClassName: 'h-10 rounded-xl bg-[#111111] px-3 py-1.5',
+      className: 'h-5 w-auto',
+      badgeClassName: 'h-9 rounded-xl bg-[#111111] px-3 py-1.5',
     },
     {
       name: 'PCI DSS',
+      role: 'Conformité',
       src: '/brands/pci-dss.svg',
       width: 168,
       height: 48,
-      className: 'h-10 w-auto',
+      className: 'h-8 w-auto',
     },
     {
       name: '3D Secure',
+      role: 'Sécurité',
       src: '/brands/3d-secure.svg',
       width: 168,
       height: 48,
-      className: 'h-10 w-auto',
+      className: 'h-8 w-auto',
     },
   ];
 
@@ -155,7 +184,10 @@ export default function Home() {
       label: 'Taux verrouillé',
       title: "Montant exact garanti à l'arrivée",
       desc: "Le taux de change et les frais sont figés avant validation. Le montant affiché sur le bordereau est celui reçu au Bénin.",
-      proof: `${formatXof(rate)} XOF/€ · Service ${displayCommissionPct} %`,
+      proof:
+        rate !== undefined && displayCommissionPct !== undefined
+          ? `${fmtXof(rate)} XOF/€ · Service ${displayCommissionPct} %`
+          : 'Taux affiché avant validation',
     },
   ];
 
@@ -163,7 +195,10 @@ export default function Home() {
     {
       stage: 'Départ · Europe',
       title: 'Montant et bénéficiaire',
-      desc: `Saisissez votre budget (min. ${EXAMPLE_AMOUNT} €), choisissez votre destinataire et son opérateur Mobile Money.`,
+      desc:
+        minAmount !== undefined
+          ? `Saisissez votre budget (min. ${fmtEur(minAmount)} €), choisissez votre destinataire et son opérateur Mobile Money.`
+          : 'Saisissez votre budget, choisissez votre destinataire et son opérateur Mobile Money.',
       duration: '~20 secondes',
     },
     {
@@ -187,15 +222,23 @@ export default function Home() {
     },
     {
       q: 'Comment sont calculés les frais et le taux de change ?',
-      a: `Le montant que vous saisissez correspond au total débité sur votre carte. Il inclut les frais de carte (${displayCardFeePct} %) et les frais de service BENELYO (${displayCommissionPct} %). Le taux de change est verrouillé à ${formatXof(rate)} XOF/€ au moment de la validation — aucun frais caché à l'arrivée.`,
+      a:
+        displayCardFeePct !== undefined &&
+        displayCommissionPct !== undefined &&
+        rate !== undefined
+          ? `Le montant saisi correspond au total débité sur votre carte. Il inclut les frais de carte (${displayCardFeePct} %) et les frais de service BENELYO (${displayCommissionPct} %). Le taux de change est verrouillé à ${fmtXof(rate)} XOF/€ au moment de la validation — aucun frais caché à l'arrivée.`
+          : 'Les frais de carte, les frais de service et le taux de change verrouillé sont récupérés en direct et affichés avant toute validation.',
     },
     {
       q: 'Quel est le montant minimum et le délai de réception ?',
-      a: `Le total minimum par transfert est de ${EXAMPLE_AMOUNT} €, soit ${formatXof(exampleReceived)} XOF reçus par le bénéficiaire. Une fois le paiement validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.`,
+      a:
+        minAmount !== undefined && exampleReceived !== undefined
+          ? `Le total minimum par transfert est de ${fmtEur(minAmount)} €, soit ${fmtXof(exampleReceived)} XOF reçus par le bénéficiaire. Une fois le paiement validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.`
+          : 'Le montant minimum et le montant exact reçu sont affichés dans le simulateur avant validation. Une fois le paiement validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.',
     },
     {
       q: 'Quelles cartes bancaires sont acceptées ?',
-      a: "Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure. Les paiements sont traités par un prestataire certifié PCI DSS Niveau 1 — vos données bancaires ne transitent jamais par nos serveurs.",
+      a: 'Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure. Les paiements sont traités par un prestataire certifié PCI DSS Niveau 1 — vos données bancaires ne transitent jamais par nos serveurs.',
     },
     {
       q: 'Mes données bancaires sont-elles sécurisées ?',
@@ -203,7 +246,7 @@ export default function Home() {
     },
     {
       q: 'Que se passe-t-il si le bénéficiaire ne reçoit pas les fonds ?',
-      a: "Si le décaissement échoue (numéro invalide, opérateur indisponible), le montant vous est automatiquement remboursé sur votre carte sous 3 à 5 jours ouvrés. Vous êtes notifié par email à chaque étape.",
+      a: 'Si le décaissement échoue (numéro invalide, opérateur indisponible), le montant vous est automatiquement remboursé sur votre carte sous 3 à 5 jours ouvrés. Vous êtes notifié par email à chaque étape.',
     },
     {
       q: 'Comment vérifier mon identité (KYC) ?',
@@ -227,28 +270,44 @@ export default function Home() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
-        <div className="pointer-events-none absolute inset-0 route-grid opacity-70" />
+      <main className="relative min-h-screen overflow-x-clip bg-background text-foreground">
+        <div className="pointer-events-none absolute inset-0 route-grid opacity-60" />
         <Header />
 
         {/* ===== HERO ===== */}
-        <section className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-12 lg:pb-28 lg:pt-16">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14">
+        <section className="relative mx-auto max-w-screen-2xl px-5 pb-20 pt-10 sm:px-6 md:pb-24 md:pt-14 lg:px-8 lg:pb-28 lg:pt-16 xl:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-12 xl:gap-16">
             <div>
               <motion.h1
-                {...fadeUp(0.08)}
-                className="max-w-[680px] text-[42px] font-semibold leading-[1.0] tracking-[-0.04em] md:text-[62px] lg:text-[74px]"
+                {...fadeUp(0.06)}
+                className="max-w-[680px] text-[40px] font-semibold leading-[1.01] tracking-[-0.04em] sm:text-[54px] md:text-[62px] lg:text-[64px] xl:text-[74px]"
               >
-                <span className="block">{EXAMPLE_AMOUNT} € quittent</span>
+                <span className="block">
+                  {minAmount !== undefined ? (
+                    `${fmtEur(minAmount)} €`
+                  ) : isLoading ? (
+                    <InlineShimmer width="w-28" height="h-11" />
+                  ) : (
+                    '—'
+                  )}{' '}
+                  quittent
+                </span>
                 <span className="block text-muted-2">Paris.</span>
                 <span className="block text-accent">
-                  {formatXof(exampleReceived)} XOF arrivent.
+                  {exampleReceived !== undefined ? (
+                    `${fmtXof(exampleReceived)} XOF`
+                  ) : isLoading ? (
+                    <InlineShimmer width="w-48" height="h-11" />
+                  ) : (
+                    '—'
+                  )}{' '}
+                  arrivent.
                 </span>
               </motion.h1>
 
               <motion.p
-                {...fadeUp(0.16)}
-                className="mt-6 max-w-[500px] text-[15px] leading-relaxed text-muted"
+                {...fadeUp(0.14)}
+                className="mt-6 max-w-[500px] text-[15px] leading-relaxed text-muted md:text-[16px]"
               >
                 Une ligne directe dessinée pour aller droit au portefeuille.
                 Payez par carte en Europe, livrez sur{' '}
@@ -257,43 +316,63 @@ export default function Home() {
               </motion.p>
 
               <motion.div
-                {...fadeUp(0.24)}
+                {...fadeUp(0.22)}
                 className="mt-8 flex flex-col gap-3 sm:flex-row"
               >
-                <Link href="/register">
-                  <Button size="lg" className="group min-w-48 rounded-xl">
-                    Ouvrir un transfert
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </Button>
+                <Link
+                  href="/register"
+                  className={buttonVariants({ size: 'lg', className: 'group min-w-48 rounded-xl' })}
+                >
+                  Ouvrir un transfert
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
-                <Link href="/login">
-                  <Button variant="secondary" size="lg" className="rounded-xl">
-                    Voir mes transferts
-                  </Button>
+                <Link
+                  href="/login"
+                  className={buttonVariants({ variant: 'secondary', size: 'lg', className: 'rounded-xl' })}
+                >
+                  Voir mes transferts
                 </Link>
               </motion.div>
 
               <motion.div
-                {...fadeUp(0.32)}
-                className="mt-10 grid max-w-[520px] grid-cols-3 rounded-2xl border border-border bg-surface-1/80"
+                {...fadeUp(0.3)}
+                className="mt-10 grid max-w-[520px] grid-cols-3 rounded-2xl border border-border bg-background/90 shadow-[0_2px_12px_-6px_rgba(17,17,17,0.06)]"
               >
                 {[
-                  { label: 'Frais service', value: String(displayCommissionPct), unit: '%' },
-                  { label: 'Taux', value: formatXof(rate), unit: 'XOF/€' },
-                  { label: 'Délai moyen', value: '45', unit: 'sec' },
+                  {
+                    label: 'Frais service',
+                    value: displayCommissionPct,
+                    unit: '%',
+                  },
+                  {
+                    label: 'Taux',
+                    value: rate !== undefined ? fmtXof(rate) : undefined,
+                    unit: 'XOF/€',
+                  },
+                  {
+                    label: 'Délai moyen',
+                    value: '45',
+                    unit: 'sec',
+                  },
                 ].map((stat, index) => (
                   <div
                     key={stat.label}
-                    className={`px-4 py-4 md:px-5 ${
+                    className={`px-3.5 py-4 sm:px-5 ${
                       index > 0 ? 'border-l border-border' : ''
                     }`}
                   >
-                    <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-2">
+                    <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-2 sm:text-[10px]">
                       {stat.label}
                     </p>
-                    <p className="font-mono text-[20px] font-bold leading-none tracking-tight text-foreground md:text-[24px]">
-                      {stat.value}
-                      <span className="ml-1 text-[11px] font-medium text-muted-2">
+                    <p className="font-mono text-[18px] font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-[22px] xl:text-[24px]">
+                      {stat.value !== undefined ? (
+                        stat.value
+                      ) : isLoading ? (
+                        <InlineShimmer width="w-12" height="h-5" />
+                      ) : (
+                        '—'
+                      )}
+                      <span className="ml-1 text-[10px] font-medium text-muted-2 sm:text-[11px]">
                         {stat.unit}
                       </span>
                     </p>
@@ -311,48 +390,54 @@ export default function Home() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{
                 duration: prefersReducedMotion ? 0 : 0.75,
-                delay: 0.15,
+                delay: 0.14,
                 ease: EASE_EDITORIAL,
               }}
-              className="relative mx-auto w-full max-w-[520px] lg:max-w-none"
+              className="relative mx-auto w-full max-w-[460px] lg:max-w-none"
             >
               <TransferReceipt />
             </motion.div>
           </div>
         </section>
 
-        {/* ===== TRUST MARQUEE ===== */}
-        <section className="relative overflow-hidden border-y border-border bg-surface-1/70 py-12">
-          <div className="container mx-auto mb-8 max-w-screen-2xl px-6">
+        {/* ===== CARROUSEL PARTENAIRES & CONFORMITÉ ===== */}
+        <section
+          aria-label="Partenaires et certifications"
+          className="relative overflow-hidden border-y border-border bg-surface-1/60 py-10 sm:py-12"
+        >
+          <div className="mx-auto mb-7 max-w-screen-2xl px-5 sm:px-6 lg:px-8 xl:px-10">
             <p className="text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted-2">
               Cartes internationales · Mobile Money · Conformité bancaire
             </p>
           </div>
 
           {prefersReducedMotion ? (
-            /* Fallback statique — accessibilité */
-            <div className="container mx-auto max-w-screen-2xl px-6">
-              <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
+            <div className="mx-auto max-w-screen-2xl px-5 sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-center justify-center gap-4">
                 {paymentBrands.map((brand) => (
-                  <BrandLogo key={brand.name} brand={brand} />
+                  <BrandCard key={brand.name} brand={brand} />
                 ))}
               </div>
             </div>
           ) : (
-            /* Carrousel défilant avec fade edges */
             <div
-              className="relative overflow-hidden"
+              className="relative overflow-hidden py-1"
               style={{
                 maskImage:
-                  'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
                 WebkitMaskImage:
-                  'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
               }}
             >
-              <div className="animate-marquee flex w-max items-center gap-16 hover:[animation-play-state:paused]">
-                {[...paymentBrands, ...paymentBrands].map((brand, i) => (
-                  <BrandLogo key={`${brand.name}-${i}`} brand={brand} />
+              <div className="animate-marquee flex w-max items-center gap-4 pr-4 hover:[animation-play-state:paused]">
+                {paymentBrands.map((brand) => (
+                  <BrandCard key={`a-${brand.name}`} brand={brand} />
                 ))}
+                <div className="flex items-center gap-4" aria-hidden="true">
+                  {paymentBrands.map((brand) => (
+                    <BrandCard key={`b-${brand.name}`} brand={brand} />
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -361,11 +446,14 @@ export default function Home() {
         {/* ===== SIMULATEUR + GARANTIES ===== */}
         <section
           id="features"
-          className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28"
+          className="relative mx-auto max-w-screen-2xl px-5 py-20 sm:px-6 md:py-24 lg:px-8 lg:py-28 xl:px-10"
         >
-          <div className="grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
+          <div className="grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-start xl:gap-16">
             <div>
-              <h2 className="max-w-md text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
+              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                Le corridor
+              </p>
+              <h2 className="max-w-md text-[32px] font-semibold leading-[1.06] tracking-[-0.035em] sm:text-[42px] lg:text-[48px]">
                 Une ligne directe. Sans détour coûteux.
               </h2>
               <p className="mt-5 max-w-md text-[15px] leading-relaxed text-muted">
@@ -393,7 +481,7 @@ export default function Home() {
                       ease: EASE_EDITORIAL,
                     }}
                     whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-                    className="group rounded-2xl border border-border bg-background p-6 shadow-[0_4px_24px_-12px_rgba(17,17,17,0.06)] transition-all duration-200 hover:border-accent/40 md:p-8"
+                    className="group rounded-2xl border border-border bg-background p-6 shadow-[0_4px_24px_-12px_rgba(17,17,17,0.06)] transition-all duration-200 hover:border-accent/40 sm:p-8"
                   >
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                       <div className="inline-flex items-center gap-2.5">
@@ -409,7 +497,7 @@ export default function Home() {
                       </span>
                     </div>
 
-                    <h3 className="text-[22px] font-semibold leading-snug tracking-[-0.02em] md:text-[26px]">
+                    <h3 className="text-[21px] font-semibold leading-snug tracking-[-0.02em] sm:text-[25px]">
                       {item.title}
                     </h3>
                     <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
@@ -425,15 +513,15 @@ export default function Home() {
         {/* ===== HOW IT WORKS ===== */}
         <section
           id="how"
-          className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28"
+          className="relative border-t border-border bg-surface-1/60 py-20 md:py-24 lg:py-28"
         >
-          <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="mx-auto max-w-screen-2xl px-5 sm:px-6 lg:px-8 xl:px-10">
+            <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end lg:mb-14">
               <div>
                 <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                   Du départ à l&apos;arrivée
                 </p>
-                <h2 className="max-w-2xl text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
+                <h2 className="max-w-2xl text-[32px] font-semibold leading-[1.06] tracking-[-0.035em] sm:text-[42px] lg:text-[48px]">
                   Trois gestes. Une arrivée certaine.
                 </h2>
               </div>
@@ -470,7 +558,7 @@ export default function Home() {
                     className="relative flex flex-col justify-between rounded-2xl border border-border bg-surface-1/60 p-6 transition-colors duration-200 hover:bg-surface-1 md:p-7"
                   >
                     <div>
-                      <div className="mb-7 flex items-center justify-between gap-3">
+                      <div className="mb-7 flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
                           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                           {step.stage}
@@ -479,7 +567,7 @@ export default function Home() {
                           {step.duration}
                         </span>
                       </div>
-                      <h3 className="text-[20px] font-semibold tracking-[-0.02em]">
+                      <h3 className="text-[19px] font-semibold tracking-[-0.02em] sm:text-[20px]">
                         {step.title}
                       </h3>
                       <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
@@ -495,13 +583,13 @@ export default function Home() {
 
         {/* ===== FAQ ===== */}
         <section className="relative border-t border-border bg-background py-20 lg:py-24">
-          <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
+          <div className="mx-auto max-w-screen-2xl px-5 sm:px-6 lg:px-8 xl:px-10">
+            <div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
               <div>
                 <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                   Questions fréquentes
                 </p>
-                <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[42px]">
+                <h2 className="text-[30px] font-semibold leading-[1.08] tracking-[-0.03em] sm:text-[38px] lg:text-[42px]">
                   Tout est clair avant l&apos;envoi.
                 </h2>
                 <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">
@@ -520,7 +608,7 @@ export default function Home() {
                 {faqs.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
-                    <div key={item.q} className="px-6 py-5">
+                    <div key={item.q} className="px-5 py-4.5 sm:px-6 sm:py-5">
                       <button
                         type="button"
                         aria-expanded={isOpen}
@@ -528,7 +616,7 @@ export default function Home() {
                         onClick={() => setOpenFaq(isOpen ? null : idx)}
                         className="flex w-full items-center justify-between gap-4 text-left font-medium text-foreground"
                       >
-                        <span className="text-[15px] md:text-[16px]">
+                        <span className="text-[15px] sm:text-[16px]">
                           {item.q}
                         </span>
                         <ChevronDown
@@ -576,7 +664,7 @@ export default function Home() {
         {/* ===== CTA FINAL ===== */}
         <section
           id="pricing"
-          className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-8"
+          className="relative mx-auto max-w-screen-2xl px-5 pb-20 pt-4 sm:px-6 lg:px-8 xl:px-10"
         >
           <motion.div
             initial={
@@ -585,40 +673,44 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.65, ease: EASE_EDITORIAL }}
-            className="relative overflow-hidden rounded-3xl bg-[#111111] px-7 py-12 text-white md:px-14 md:py-16"
+            className="relative overflow-hidden rounded-3xl bg-[#111111] px-6 py-12 text-white sm:px-10 md:px-14 md:py-16"
           >
-            <div className="relative flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
+            <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
               <div className="max-w-2xl">
                 <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b9aff]">
                   Prochaine étape
                 </p>
-                <h2 className="text-[36px] font-semibold leading-[1.04] tracking-[-0.04em] md:text-[56px]">
+                <h2 className="text-[32px] font-semibold leading-[1.04] tracking-[-0.04em] sm:text-[44px] lg:text-[54px]">
                   Envoyez. Recevez.
                   <br />
                   Fermez la boucle.
                 </h2>
                 <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-400">
-                  {EXAMPLE_AMOUNT} € minimum. Aucun frais d&apos;adhésion. Vous
-                  ne payez que le transfert, avec un tarif annoncé avant
-                  validation.
+                  {minAmount !== undefined
+                    ? `${fmtEur(minAmount)} € minimum. `
+                    : ''}
+                  Aucun frais d&apos;adhésion. Vous ne payez que le transfert,
+                  avec un tarif annoncé avant validation.
                 </p>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
-                <Link href="/register">
-                  <Button size="lg" className="group rounded-xl">
-                    Créer mon compte
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </Button>
+                <Link
+                  href="/register"
+                  className={buttonVariants({ size: 'lg', className: 'group rounded-xl' })}
+                >
+                  Créer mon compte
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
-                <Link href="#how">
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="rounded-xl border-white/15 bg-white/10 text-white hover:bg-white/15"
-                  >
-                    Revoir les étapes
-                  </Button>
+                <Link
+                  href="#how"
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    size: 'lg',
+                    className: 'rounded-xl border-white/15 bg-white/10 text-white hover:bg-white/15',
+                  })}
+                >
+                  Revoir les étapes
                 </Link>
               </div>
             </div>
@@ -627,11 +719,11 @@ export default function Home() {
 
         {/* ===== FOOTER ===== */}
         <footer className="border-t border-border bg-surface-1/50 py-12">
-          <div className="container mx-auto flex max-w-screen-2xl flex-col justify-between gap-8 px-6 md:flex-row md:items-center">
+          <div className="mx-auto flex max-w-screen-2xl flex-col justify-between gap-8 px-5 sm:px-6 md:flex-row md:items-center lg:px-8 xl:px-10">
             <div>
               <Link
                 href="/"
-                className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="group inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
                   BENELYO

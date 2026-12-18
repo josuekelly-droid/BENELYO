@@ -13,31 +13,21 @@ export default function NotFound() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
+      <main className="relative min-h-screen overflow-x-clip bg-background text-foreground">
         <div className="pointer-events-none absolute inset-0 route-grid opacity-70" />
         <Header />
 
-        <section className="relative container mx-auto max-w-screen-2xl px-6 py-20 lg:py-28">
-          <div className="grid items-center gap-16 lg:grid-cols-[1fr_0.85fr]">
+        <section className="relative mx-auto max-w-screen-2xl px-5 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-28 xl:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-[1fr_0.85fr] lg:gap-16">
             {/* ===== Colonne gauche : typographie 404 ===== */}
             <div>
-              {/* <motion.p
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: EASE_EDITORIAL }}
-                className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-surface-1 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-accent"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                ERR · 404 · ROUTE_NOT_FOUND
-              </motion.p> */}
-
               <motion.h1
                 initial={
                   prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }
                 }
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.75, delay: 0.08, ease: EASE_EDITORIAL }}
-                className="text-[100px] font-semibold leading-[0.82] tracking-[-0.06em] text-foreground md:text-[140px] lg:text-[170px]"
+                className="text-[88px] font-semibold leading-[0.84] tracking-[-0.06em] text-foreground sm:text-[116px] md:text-[140px] lg:text-[170px]"
               >
                 4<span className="text-accent">0</span>4
               </motion.h1>
@@ -46,7 +36,7 @@ export default function NotFound() {
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.16, ease: EASE_EDITORIAL }}
-                className="mt-6 max-w-md text-[16px] leading-relaxed text-muted"
+                className="mt-6 max-w-md text-[15px] leading-relaxed text-muted sm:text-[16px]"
               >
                 Cette page a été perdue en transit. Pas d&apos;inquiétude —
                 votre argent, lui, n&apos;a jamais quitté le corridor.
@@ -56,31 +46,41 @@ export default function NotFound() {
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.24, ease: EASE_EDITORIAL }}
-                className="mt-10 flex flex-col gap-3 sm:flex-row"
+                className="mt-9 flex flex-col gap-3 sm:mt-10 sm:flex-row"
               >
-                <Link href="/" className={buttonVariants({ size: 'lg', className: 'rounded-xl group' })}>
+                <Link
+                  href="/"
+                  className={buttonVariants({ size: 'lg', className: 'group rounded-xl' })}
+                >
                   <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
                   Retour à l&apos;accueil
                 </Link>
                 <Link
                   href="/#features"
-                  className={buttonVariants({ variant: 'secondary', size: 'lg', className: 'rounded-xl group' })}
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    size: 'lg',
+                    className: 'group rounded-xl',
+                  })}
                 >
                   Simuler un transfert
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </motion.div>
 
-              {/* Liens rapides — oriente l'utilisateur sans le forcer à revenir */}
+              {/* Liens rapides */}
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.6, delay: 0.4, ease: EASE_EDITORIAL }}
-                className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-[13px] text-muted"
+                transition={{ duration: 0.6, delay: 0.36, ease: EASE_EDITORIAL }}
+                className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-[13px] text-muted sm:mt-12"
               >
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
                   Vous cherchiez peut-être
                 </span>
+                <Link href="/pricing" className="transition-colors hover:text-foreground">
+                  Tarifs
+                </Link>
                 <Link href="/#how" className="transition-colors hover:text-foreground">
                   Comment ça marche
                 </Link>
@@ -95,6 +95,8 @@ export default function NotFound() {
 
             {/* ===== Colonne droite : reçu "erreur" ===== */}
             <motion.div
+              role="img"
+              aria-label="Reçu d'erreur 404 : page absente, vos fonds sont intacts"
               initial={
                 prefersReducedMotion
                   ? { opacity: 1, rotate: -2 }
@@ -106,9 +108,9 @@ export default function NotFound() {
                 delay: 0.15,
                 ease: EASE_EDITORIAL,
               }}
-              className="relative mx-auto w-full max-w-[380px]"
+              className="relative mx-auto w-full max-w-[360px] sm:max-w-[380px]"
             >
-              {/* En-tête dentelé — même signature que le vrai reçu */}
+              {/* En-tête dentelé */}
               <div className="relative">
                 <div className="h-2.5 rounded-t-xl bg-[#171813]" />
                 <svg
@@ -126,7 +128,6 @@ export default function NotFound() {
 
               {/* Corps crème */}
               <div className="relative overflow-hidden rounded-b-2xl border border-[#e2ded3] border-t-0 bg-[#f3f0e7] px-7 pb-8 pt-6 text-[#171813] shadow-[0_24px_60px_-20px_rgba(17,17,17,0.16)]">
-                {/* Texture papier */}
                 <div
                   className="pointer-events-none absolute inset-0 opacity-[0.035]"
                   style={{
@@ -166,7 +167,7 @@ export default function NotFound() {
 
                 <div className="relative my-5 border-t border-dashed border-[#bbb8ae]" />
 
-                {/* Détails techniques — même style dotted leaders */}
+                {/* Détails techniques */}
                 <div className="relative space-y-2.5 font-mono text-[11px]">
                   <div className="flex items-baseline gap-2">
                     <span className="text-[#6d6c65]">Code</span>

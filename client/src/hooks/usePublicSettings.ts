@@ -11,25 +11,54 @@ export type PublicSettings = {
   maxAmount: number;
 };
 
-const FALLBACK: PublicSettings = {
-  exchangeRate: 650,
-  commissionRate: 0.02,
-  cardFeeRate: 0.035,
-  minAmount: 50,
-  maxAmount: 3300,
-};
+function parseSettings(raw: Record<string, unknown>): PublicSettings | undefined {
+  const parsed: PublicSettings = {
+    exchangeRate: Number(raw.exchangeRate),
+    commissionRate: Number(raw.commissionRate),
+    cardFeeRate: Number(raw.cardFeeRate),
+    minAmount: Number(raw.minAmount),
+    maxAmount: Number(raw.maxAmount),
+  };
 
-export function usePublicSettings() {
-  const [settings, setSettings] = useState<PublicSettings | null>(null);
+  const valid =
+    Number.isFinite(parsed.exchangeRate) &&
+    Number.isFinite(parsed.commissionRate) &&
+    Number.isFinite(parsed.cardFeeRate) &&
+    Number.isFinite(parsed.minAmount) &&
+    Number.isFinite(parsed.maxAmount) &&
+    parsed.minAmount > 0 &&
+    parsed.maxAmount >= parsed.minAmount;
+
+  return valid ? parsed : undefined;
+}
+
+/**
+ * Retourne :
+ * - `null`      : chargement en cours
+ * - `undefined` : erreur ou données invalides (aucun fallback codé en dur)
+ * - `PublicSettings` : valeurs réelles issues de la base de données
+ */
+export function usePublicSettings(): PublicSettings | null | undefined {
+  const [settings, setSettings] = useState<PublicSettings | null | undefined>(null);
 
   useEffect(() => {
+    let active = true;
+
     api
-      .get<{ data: PublicSettings }>('/settings/public')
-      .then((res) => setSettings(res.data.data))
+      .get<{ data: Record<string, unknown> }>('/settings/public')
+      .then((res) => {
+        if (!active) return;
+        const data = res.data?.data;
+        setSettings(data ? parseSettings(data) : undefined);
+      })
       .catch(() => {
-        // Fallback silencieux : le site reste utilisable même si l'API down
-        setSettings(FALLBACK);
+        if (!active) return;
+        setSettings(undefined);
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return settings;

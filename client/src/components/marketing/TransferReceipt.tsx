@@ -6,69 +6,82 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
-// ✅ Modèle B : montant fictif = TOTAL payé par carte (budget utilisateur)
-const EXAMPLE_TOTAL_EUR = 50;
-
 const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
-  return Number.isInteger(r) ? r.toString() : r.toFixed(1);
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1).replace('.', ',');
 };
+
+const fmtEur = (n: number) =>
+  n.toLocaleString('fr-FR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
+
+function PaperShimmer({ width = 'w-14', height = 'h-3' }: { width?: string; height?: string }) {
+  return (
+    <span
+      className={`inline-block ${height} ${width} animate-pulse rounded bg-[#dcd8cc] align-middle`}
+    />
+  );
+}
 
 export function TransferReceipt() {
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
 
-  // ✅ Valeurs dynamiques — cohérentes avec le simulateur et le header
-  const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.055;
-  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
+  const isLoading = settings === null;
+  const isReady = Boolean(settings);
 
-  const commissionPct = commissionRate * 100;
-  const cardFeePct = cardFeeRate * 100;
+  // Calculs Modèle B — uniquement à partir des valeurs de la base
+  const rate = settings?.exchangeRate;
+  const commissionRate = settings?.commissionRate;
+  const cardFeeRate = settings?.cardFeeRate;
+  const totalAmountEur = settings?.minAmount;
 
-  // ===== Modèle B : partir du TOTAL payé =====
-  const totalAmountEur = EXAMPLE_TOTAL_EUR;
   const amountEur =
-    Math.floor(totalAmountEur * (1 - cardFeeRate) * 100) / 100;
+    isReady && totalAmountEur !== undefined && cardFeeRate !== undefined
+      ? Math.floor(totalAmountEur * (1 - cardFeeRate) * 100) / 100
+      : undefined;
+
   const cardFeeEur =
-    Math.round((totalAmountEur - amountEur) * 100) / 100;
+    totalAmountEur !== undefined && amountEur !== undefined
+      ? Math.round((totalAmountEur - amountEur) * 100) / 100
+      : undefined;
 
   const commissionEur =
-    Math.round(amountEur * commissionRate * 100) / 100;
-  const netAmountEur =
-    Math.round((amountEur - commissionEur) * 100) / 100;
-  const receivedXof = Math.floor(netAmountEur * rate);
+    amountEur !== undefined && commissionRate !== undefined
+      ? Math.round(amountEur * commissionRate * 100) / 100
+      : undefined;
 
-  const fmtEur = (n: number) =>
-    n.toLocaleString('fr-FR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
+  const netAmountEur =
+    amountEur !== undefined && commissionEur !== undefined
+      ? Math.round((amountEur - commissionEur) * 100) / 100
+      : undefined;
+
+  const receivedXof =
+    netAmountEur !== undefined && rate !== undefined
+      ? Math.floor(netAmountEur * rate)
+      : undefined;
+
+  const ariaLabel =
+    isReady && totalAmountEur !== undefined && amountEur !== undefined && receivedXof !== undefined
+      ? `Exemple de reçu de transfert : ${fmtEur(totalAmountEur)} € débités (${fmtEur(
+          amountEur
+        )} € envoyés), ${fmtXof(receivedXof)} XOF reçus au Bénin via MTN MoMo`
+      : 'Exemple de reçu de transfert BENELYO';
 
   return (
     <div
       role="img"
-      aria-label={`Exemple de reçu de transfert : ${fmtEur(
-        totalAmountEur
-      )} € débités (${fmtEur(
-        amountEur
-      )} € envoyés), ${fmtXof(
-        receivedXof
-      )} XOF reçus au Bénin via MTN MoMo`}
+      aria-label={ariaLabel}
       className="relative mx-auto w-full max-w-[400px] pb-6 pt-4"
     >
       <motion.div
-        initial={
-          prefersReducedMotion
-            ? { opacity: 1 }
-            : { opacity: 0, y: 20, rotateX: -5 }
-        }
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20, rotateX: -5 }}
         animate={{ opacity: 1, y: 0, rotateX: 0 }}
-        transition={{
-          duration: prefersReducedMotion ? 0 : 0.7,
-          ease: EASE_EDITORIAL,
-        }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: EASE_EDITORIAL }}
         className="relative"
         style={{ transformStyle: 'preserve-3d' }}
       >
@@ -77,7 +90,7 @@ export function TransferReceipt() {
           <span>France · origine</span>
           <span className="flex items-center gap-2 text-accent">
             <span className="h-px w-8 bg-accent/50" />
-            {fmtXof(rate)} XOF/€
+            {rate !== undefined ? `${fmtXof(rate)} XOF/€` : isLoading ? '…' : '—'}
             <span className="h-px w-8 bg-accent/50" />
           </span>
           <span>Bénin · arrivée</span>
@@ -136,7 +149,13 @@ export function TransferReceipt() {
                 Total débité
               </p>
               <p className="font-mono text-[32px] font-black leading-none tracking-[-0.04em] tabular-nums">
-                {fmtEur(totalAmountEur)} €
+                {totalAmountEur !== undefined ? (
+                  `${fmtEur(totalAmountEur)} €`
+                ) : isLoading ? (
+                  <PaperShimmer width="w-28" height="h-7" />
+                ) : (
+                  '—'
+                )}
               </p>
             </div>
             <div className="mb-0.5 flex items-center gap-1.5 rounded-full border border-[#17834f]/30 bg-[#17834f]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#17643e]">
@@ -153,16 +172,29 @@ export function TransferReceipt() {
               <span className="text-[#6d6c65]">Montant envoyé</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                {fmtEur(amountEur)} €
+                {amountEur !== undefined ? (
+                  `${fmtEur(amountEur)} €`
+                ) : isLoading ? (
+                  <PaperShimmer />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">
-                Frais carte · {fmtPct(cardFeePct)} %
+                Frais carte
+                {cardFeeRate !== undefined ? ` · ${fmtPct(cardFeeRate * 100)} %` : ''}
               </span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                + {fmtEur(cardFeeEur)} €
+                {cardFeeEur !== undefined ? (
+                  `+ ${fmtEur(cardFeeEur)} €`
+                ) : isLoading ? (
+                  <PaperShimmer />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
           </div>
@@ -173,25 +205,44 @@ export function TransferReceipt() {
           <div className="relative space-y-2.5 font-mono text-[11px]">
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">
-                Frais de service · {fmtPct(commissionPct)} %
+                Frais de service
+                {commissionRate !== undefined ? ` · ${fmtPct(commissionRate * 100)} %` : ''}
               </span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                − {fmtEur(commissionEur)} €
+                {commissionEur !== undefined ? (
+                  `− ${fmtEur(commissionEur)} €`
+                ) : isLoading ? (
+                  <PaperShimmer />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">Montant converti</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                {fmtEur(netAmountEur)} €
+                {netAmountEur !== undefined ? (
+                  `${fmtEur(netAmountEur)} €`
+                ) : isLoading ? (
+                  <PaperShimmer />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-[#6d6c65]">Taux appliqué</span>
               <span className="mb-1 flex-1 border-b border-dotted border-[#c7c3b7]" />
               <span className="font-semibold tabular-nums">
-                {fmtXof(rate)} XOF/€
+                {rate !== undefined ? (
+                  `${fmtXof(rate)} XOF/€`
+                ) : isLoading ? (
+                  <PaperShimmer />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
           </div>
@@ -207,7 +258,7 @@ export function TransferReceipt() {
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Numéro</span>
-                <span className="text-[#171813]">+229 66 12 45 67</span>
+                <span className="text-[#171813]">+229 ·· 45 67</span>
               </div>
               <div className="flex gap-3">
                 <span className="w-20">Opérateur</span>
@@ -219,7 +270,13 @@ export function TransferReceipt() {
                 Reçu
               </p>
               <p className="font-mono text-[26px] font-black leading-none tracking-[-0.04em] tabular-nums">
-                {fmtXof(receivedXof)}
+                {receivedXof !== undefined ? (
+                  fmtXof(receivedXof)
+                ) : isLoading ? (
+                  <PaperShimmer width="w-20" height="h-6" />
+                ) : (
+                  '—'
+                )}
               </p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6d6c65]">
                 XOF
@@ -247,9 +304,7 @@ export function TransferReceipt() {
 
         {/* Annotation manuscrite */}
         <motion.div
-          initial={
-            prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }
-          }
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }}
           animate={{ opacity: 1, x: 0, y: 0 }}
           transition={{
             delay: prefersReducedMotion ? 0 : 0.55,
@@ -286,11 +341,7 @@ export function TransferReceipt() {
 
       {/* Notification MTN flottante */}
       <motion.div
-        initial={
-          prefersReducedMotion
-            ? { opacity: 1 }
-            : { opacity: 0, x: 20, y: 16, scale: 0.96 }
-        }
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20, y: 16, scale: 0.96 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
         transition={{
           delay: prefersReducedMotion ? 0 : 0.75,
@@ -319,7 +370,11 @@ export function TransferReceipt() {
             <p className="mt-1 text-[11px] leading-snug text-zinc-300">
               Crédit reçu :{' '}
               <span className="font-semibold tabular-nums text-white">
-                {fmtXof(receivedXof)} FCFA
+                {receivedXof !== undefined
+                  ? `${fmtXof(receivedXof)} FCFA`
+                  : isLoading
+                  ? '…'
+                  : '—'}
               </span>
             </p>
           </div>

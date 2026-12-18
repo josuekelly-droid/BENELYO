@@ -12,6 +12,16 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+const fmtPct = (v: number) => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1).replace('.', ',');
+};
+
+const fmtEur = (n: number) =>
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -24,71 +34,81 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const redirectTo = searchParams.get('from') || '/';
+  // ===== Valeurs 100 % issues de la DB =====
+  const rate = settings?.exchangeRate;
+  const commissionRate = settings?.commissionRate;
+  const cardFeeRate = settings?.cardFeeRate;
+  const minAmount = settings?.minAmount;
 
-  // ✅ Valeurs dynamiques depuis la DB (fallback en cas de panne API)
-  const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.02;
-  const commissionPercent = Math.round(commissionRate * 100);
+  const commissionPct =
+    commissionRate !== undefined ? fmtPct(commissionRate * 100) : undefined;
 
-  const exampleAmount = 50;
-  const exampleReceived = Math.round(
-    exampleAmount * (1 - commissionRate) * rate
-  );
-
-  const fmt = (n: number) => n.toLocaleString('fr-FR');
+  // ===== Calcul Modèle B exact (identique à Home / TransferReceipt / Pricing) =====
+  const exampleReceived = (() => {
+    if (
+      minAmount === undefined ||
+      cardFeeRate === undefined ||
+      commissionRate === undefined ||
+      rate === undefined
+    ) {
+      return undefined;
+    }
+    const amountSent = Math.floor(minAmount * (1 - cardFeeRate) * 100) / 100;
+    const commission = Math.round(amountSent * commissionRate * 100) / 100;
+    const netAmount = Math.round((amountSent - commission) * 100) / 100;
+    return Math.floor(netAmount * rate);
+  })();
 
   const onSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setError(null);
-  setLoading(true);
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
 
-  try {
-    const { data } = await api.post('/auth/login', { email, password, rememberMe });
+    try {
+      const { data } = await api.post('/auth/login', { email, password, rememberMe });
+      const kycStatus = data.data.kycStatus;
+      const from = searchParams.get('from');
 
-    // ✅ Redirection selon le statut KYC
-    const kycStatus = data.data.kycStatus;
-
-    if (searchParams.get('from')) {
-      // Redirection explicite demandée (ex: /kyc après un click sur lien email)
-      router.push(searchParams.get('from')!);
-    } else if (kycStatus !== 'APPROVED') {
-      // KYC pas validé → on l'envoie le compléter
-      router.push('/kyc');
-    } else {
-      // Compte OK → dashboard
-      router.push('/dashboard');
+      if (from) {
+        router.push(from);
+      } else if (kycStatus !== 'APPROVED') {
+        router.push('/kyc');
+      } else {
+        router.push('/dashboard');
+      }
+      router.refresh();
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Erreur inconnue. Réessayez.';
+      setError(message);
+    } finally {
+      setLoading(false);
     }
-    router.refresh();
-  } catch (err: any) {
-    setError(err.response?.data?.message || 'Erreur inconnue. Réessayez.');
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
-        <div className="flex flex-col px-6 py-8 lg:px-14 lg:py-12">
+      <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_1.05fr]">
+        <div className="flex flex-col px-5 py-8 sm:px-6 lg:px-12 lg:py-12 xl:px-14">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-[15px] font-bold tracking-[0.08em]"
+            className="group inline-flex w-fit items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            BENELYO
-            <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25" />
+            <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
+              BENELYO
+            </span>
+            <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
           </Link>
 
-          <div className="mx-auto flex w-full max-w-[400px] flex-1 items-center">
+          <div className="mx-auto flex w-full max-w-[400px] flex-1 items-center py-8">
             <motion.div
-              initial={
-                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }
-              }
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE }}
               className="w-full"
             >
-              <h1 className="text-[36px] font-semibold leading-[1.05] tracking-[-0.035em]">
+              <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[36px]">
                 Content de vous revoir.
               </h1>
               <p className="mt-2 text-[14px] text-muted">
@@ -98,7 +118,7 @@ export function LoginForm() {
               <form onSubmit={onSubmit} className="mt-8 space-y-4">
                 {error && (
                   <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/5 px-3.5 py-2.5 text-[13px] text-danger">
-                    <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
@@ -118,7 +138,7 @@ export function LoginForm() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="vous@exemple.com"
-                    className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none focus:border-accent"
+                    className="flex h-11 w-full rounded-xl border border-border bg-background px-4 text-[14px] outline-none transition-colors focus:border-accent"
                   />
                 </div>
 
@@ -193,8 +213,8 @@ export function LoginForm() {
         <motion.aside
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.9, delay: 0.2 }}
-          className="relative hidden overflow-hidden bg-[#111111] p-14 text-white lg:flex lg:flex-col lg:justify-between"
+          transition={{ duration: 0.7, delay: 0.15 }}
+          className="relative hidden overflow-hidden bg-[#111111] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-14"
         >
           <div
             className="absolute inset-0 opacity-[0.03]"
@@ -205,19 +225,27 @@ export function LoginForm() {
             }}
           />
           <div className="relative font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
-            Accès sécurisé · FedaPay · 3D Secure
+            Accès sécurisé · PCI DSS · 3D Secure
           </div>
           <div className="relative max-w-md">
             <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b9aff]">
-              Reçu de transfert
+              Corridor France — Bénin
             </p>
-            <p className="text-[44px] font-semibold leading-[1.0] tracking-[-0.045em]">
-              {exampleAmount} € quittent Paris.
-              <br />
-              <span className="text-[#8b9aff]">
-                {fmt(exampleReceived)} XOF arrivent.
-              </span>
-            </p>
+            {minAmount !== undefined && exampleReceived !== undefined ? (
+              <p className="text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] xl:text-[44px]">
+                {fmtEur(minAmount)} € quittent Paris.
+                <br />
+                <span className="text-[#8b9aff]">
+                  {fmtXof(exampleReceived)} XOF arrivent.
+                </span>
+              </p>
+            ) : (
+              <p className="text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] xl:text-[44px]">
+                Envoyez depuis Paris.
+                <br />
+                <span className="text-[#8b9aff]">Reçu au Bénin.</span>
+              </p>
+            )}
             <p className="mt-6 text-[14px] leading-relaxed text-zinc-400">
               Un corridor direct, un taux verrouillé, une réception instantanée
               sur MTN MoMo ou Moov Money.
@@ -229,15 +257,15 @@ export function LoginForm() {
                 Taux
               </p>
               <p className="mt-1 font-mono text-[15px] font-bold tabular-nums">
-                {fmt(rate)} XOF/€
+                {rate !== undefined ? `${fmtXof(rate)} XOF/€` : '—'}
               </p>
             </div>
             <div>
               <p className="font-mono uppercase tracking-[0.14em] text-zinc-500">
-                Frais
+                Frais service
               </p>
               <p className="mt-1 font-mono text-[15px] font-bold tabular-nums">
-                {commissionPercent} %
+                {commissionPct !== undefined ? `${commissionPct} %` : '—'}
               </p>
             </div>
             <div>

@@ -7,10 +7,8 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || 'https://benelyo.vercel.app';
 
 export const metadata: Metadata = {
-  // ✅ Base URL (obligatoire pour OG images et canonical)
   metadataBase: new URL(SITE_URL),
 
-  // ✅ Title avec template (permet "Page — BENELYO" sur sous-pages)
   title: {
     default: 'BENELYO — Transferts France → Bénin en quelques minutes',
     template: '%s — BENELYO',
@@ -19,7 +17,6 @@ export const metadata: Metadata = {
   description:
     "Envoyez de l'argent au Bénin depuis la France. Paiement par carte, réception instantanée sur MTN MoMo ou Moov Money. Taux fixe verrouillé, frais transparents.",
 
-  // ✅ SEO de base
   keywords: [
     'transfert argent',
     'France Bénin',
@@ -34,12 +31,10 @@ export const metadata: Metadata = {
   creator: 'BENELYO',
   publisher: 'BENELYO',
 
-  // ✅ Canonical URL (évite le duplicate content)
   alternates: {
     canonical: '/',
   },
 
-  // ✅ Robots
   robots: {
     index: true,
     follow: true,
@@ -52,7 +47,6 @@ export const metadata: Metadata = {
     },
   },
 
-  // ✅ Open Graph (WhatsApp, LinkedIn, Facebook, iMessage...)
   openGraph: {
     type: 'website',
     locale: 'fr_FR',
@@ -71,7 +65,6 @@ export const metadata: Metadata = {
     ],
   },
 
-  // ✅ Twitter / X Card
   twitter: {
     card: 'summary_large_image',
     title: 'BENELYO — Transferts France → Bénin',
@@ -81,7 +74,6 @@ export const metadata: Metadata = {
     creator: '@benelyo',
   },
 
-  // ✅ Icônes
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },
@@ -90,23 +82,17 @@ export const metadata: Metadata = {
     apple: '/apple-icon.png',
   },
 
-  // ✅ App metadata
   applicationName: 'BENELYO',
   category: 'finance',
 };
 
-// ✅ Viewport séparé (Next.js 14+)
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#111111' },
-  ],
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
 };
 
-// ✅ JSON-LD Schema.org (rich snippets Google)
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FinancialService',
@@ -119,7 +105,7 @@ const jsonLd = {
     { '@type': 'Country', name: 'France' },
     { '@type': 'Country', name: 'Bénin' },
   ],
-  currenciesAccepted: ['EUR', 'XOF'],
+  currenciesAccepted: 'EUR, XOF',
   paymentAccepted: 'Visa, Mastercard',
   priceRange: '€€',
 };
@@ -136,13 +122,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* ✅ JSON-LD injecté une fois pour tout le site */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {/* Preconnect pour les fonts (déjà chargées par geist, mais bon réflexe) */}
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         {children}

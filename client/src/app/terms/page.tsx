@@ -1,19 +1,34 @@
 'use client';
 
+import Link from 'next/link';
 import { LegalLayout } from '@/components/layout/LegalLayout';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
+
+const fmtPct = (v: number) => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? r.toString() : r.toFixed(1).replace('.', ',');
+};
+
+const fmtEur = (n: number) =>
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
 
 export default function TermsPage() {
   const settings = usePublicSettings();
 
-  // ✅ Valeurs dynamiques depuis la DB (fallback en cas de panne API)
-  const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.02;
-  const commissionPercent = Math.round(commissionRate * 100);
-  const minAmount = settings?.minAmount ?? 50;
-  const maxAmount = settings?.maxAmount ?? 3000;
-
-  const fmt = (n: number) => n.toLocaleString('fr-FR');
+  // ===== Valeurs 100 % issues de la base de données =====
+  const rate = settings?.exchangeRate;
+  const commissionPct =
+    settings?.commissionRate !== undefined
+      ? fmtPct(settings.commissionRate * 100)
+      : undefined;
+  const cardFeePct =
+    settings?.cardFeeRate !== undefined
+      ? fmtPct(settings.cardFeeRate * 100)
+      : undefined;
+  const minAmount = settings?.minAmount;
+  const maxAmount = settings?.maxAmount;
 
   const sections = [
     {
@@ -60,25 +75,40 @@ export default function TermsPage() {
     {
       id: 'tarifs',
       title: 'Frais et taux de change',
-      content: (
+      content: settings ? (
         <>
           <p>
-            BENELYO prélève une commission fixe de{' '}
-            <strong>{commissionPercent} %</strong> sur le montant de chaque
-            transfert, déduite du montant initial avant conversion.
+            Le montant saisi par l&apos;utilisateur correspond au total débité
+            sur sa carte bancaire. Il inclut les frais de carte bancaire de{' '}
+            <strong>{cardFeePct} %</strong> (coût du réseau Visa / Mastercard)
+            ainsi que les frais de service BENELYO de{' '}
+            <strong>{commissionPct} %</strong>, calculés sur le montant envoyé
+            avant conversion.
           </p>
           <p>
-            Le taux de change commercial est fixé à{' '}
-            <strong>{fmt(rate)} XOF/€</strong> et verrouillé au moment de la
-            validation du transfert. Ce taux est affiché à l&apos;utilisateur
-            avant paiement et ne peut être modifié postérieurement.
+            Le taux de change commercial en vigueur est de{' '}
+            <strong>{fmtXof(rate!)} XOF/€</strong> et est verrouillé au moment
+            de la validation du transfert. Ce taux est affiché avant paiement et
+            ne peut être modifié postérieurement.
           </p>
           <p>
             Montant minimum par transfert :{' '}
-            <strong>{fmt(minAmount)} €</strong>. Montant maximum :{' '}
-            <strong>{fmt(maxAmount)} €</strong>.
+            <strong>{fmtEur(minAmount!)} €</strong>. Montant maximum :{' '}
+            <strong>{fmtEur(maxAmount!)} €</strong>.
+          </p>
+          <p>
+            Le détail complet est consultable en temps réel sur la page{' '}
+            <Link href="/pricing">Tarifs</Link>.
           </p>
         </>
+      ) : (
+        <p>
+          Les frais de carte bancaire, les frais de service BENELYO, le taux de
+          change verrouillé ainsi que les plafonds minimum et maximum en vigueur
+          sont affichés en direct sur la page{' '}
+          <Link href="/pricing">Tarifs</Link> et dans le simulateur avant toute
+          validation de paiement.
+        </p>
       ),
     },
     {
@@ -96,7 +126,7 @@ export default function TermsPage() {
             Le défaut de vérification entraîne la suspension des fonctionnalités
             de transfert. Les documents collectés sont traités dans les
             conditions décrites dans la{' '}
-            <a href="/privacy">Politique de confidentialité</a>.
+            <Link href="/privacy">Politique de confidentialité</Link>.
           </p>
         </>
       ),
@@ -150,7 +180,8 @@ export default function TermsPage() {
             email à{' '}
             <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>. La
             clôture ne supprime pas les obligations légales de conservation des
-            données (voir Politique de confidentialité).
+            données (voir{' '}
+            <Link href="/privacy">Politique de confidentialité</Link>).
           </p>
           <p>
             BENELYO peut suspendre ou résilier un compte en cas de fraude
@@ -164,39 +195,33 @@ export default function TermsPage() {
       id: 'responsabilite',
       title: 'Responsabilité',
       content: (
-        <>
-          <p>
-            BENELYO met en œuvre les moyens raisonnables pour assurer la
-            disponibilité et la sécurité du service. La responsabilité de
-            BENELYO ne saurait être engagée en cas de force majeure, de
-            défaillance d&apos;un opérateur Mobile Money, ou d&apos;utilisation
-            frauduleuse des identifiants par un tiers.
-          </p>
-        </>
+        <p>
+          BENELYO met en œuvre les moyens raisonnables pour assurer la
+          disponibilité et la sécurité du service. La responsabilité de BENELYO
+          ne saurait être engagée en cas de force majeure, de défaillance
+          d&apos;un opérateur Mobile Money, ou d&apos;utilisation frauduleuse
+          des identifiants par un tiers.
+        </p>
       ),
     },
     {
       id: 'droit',
       title: 'Droit applicable',
       content: (
-        <>
-          <p>
-            Les présentes conditions sont soumises au droit français. Tout
-            litige relève de la compétence des tribunaux.
-          </p>
-        </>
+        <p>
+          Les présentes conditions sont soumises au droit français. Tout litige
+          relève de la compétence des tribunaux.
+        </p>
       ),
     },
     {
       id: 'contact',
       title: 'Contact',
       content: (
-        <>
-          <p>
-            Pour toute question relative aux présentes conditions :{' '}
-            <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>.
-          </p>
-        </>
+        <p>
+          Pour toute question relative aux présentes conditions :{' '}
+          <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>.
+        </p>
       ),
     },
   ];

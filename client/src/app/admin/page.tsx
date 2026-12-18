@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { AdminCharts } from '@/components/admin/AdminCharts';
 
 type Stats = {
   users: { total: number; byKyc: Record<string, number>; pendingKyc: number };
@@ -130,6 +131,8 @@ export default function AdminDashboard() {
           )}
         </div>
       )}
+
+      <AdminCharts />
 
       {/* Cards stats */}
       <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">

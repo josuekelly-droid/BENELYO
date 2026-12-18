@@ -403,3 +403,353 @@ export const updateSettings = async (
     next(err);
   }
 };
+
+// ===== DÉTAIL D'UNE TRANSACTION =====
+export const getTransactionDetail = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+
+    const tx = await prisma.transaction.findUnique({
+      where: { id },
+      include: {
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true, phone: true },
+        },
+        beneficiary: true,
+      },
+    });
+    if (!tx) throw new AppError('Transaction introuvable', 404);
+
+    res.json({ success: true, data: tx });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== MARQUER UN REMBOURSEMENT EN COURS =====
+const REFUNDABLE_STATUSES = [
+  'PAYMENT_CONFIRMED',
+  'PROCESSING',
+  'PAYOUT_IN_PROGRESS',
+  'FAILED',
+  'UNDER_REVIEW',
+];
+
+export const refundTransaction = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    const { reason } = z
+      .object({ reason: z.string().min(10, 'Motif requis (min. 10 caractères)').max(500) })
+      .parse(req.body);
+
+    const tx = await prisma.transaction.findUnique({
+      where: { id },
+      include: { user: true, beneficiary: true },
+    });
+    if (!tx) throw new AppError('Transaction introuvable', 404);
+
+    if (!REFUNDABLE_STATUSES.includes(tx.status)) {
+      throw new AppError(
+        `Refund impossible depuis le statut "${tx.status}". Statuts autorisés : ${REFUNDABLE_STATUSES.join(', ')}.`,
+        400
+      );
+    }
+
+    const updated = await prisma.transaction.update({
+      where: { id },
+      data: {
+        status: 'REFUND_IN_PROGRESS',
+        refundReason: reason,
+        refundedAt: new Date(),
+        refundedBy: req.user!.userId,
+      },
+    });
+
+    console.log(`[ADMIN REFUND] Tx ${tx.reference} → REFUND_IN_PROGRESS par ${req.user!.userId} — ${reason}`);
+
+    // TODO : intégration CinetPay refund API quand disponible
+    // Pour l'instant, le remboursement réel doit être effectué manuellement
+    // depuis le dashboard CinetPay, puis l'admin passe la tx en REFUNDED.
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== CONFIRMER UN REMBOURSEMENT (une fois effectué) =====
+export const markTransactionRefunded = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+
+    const tx = await prisma.transaction.findUnique({ where: { id } });
+    if (!tx) throw new AppError('Transaction introuvable', 404);
+
+    if (tx.status !== 'REFUND_IN_PROGRESS') {
+      throw new AppError(
+        `Statut actuel: ${tx.status}. Requis: REFUND_IN_PROGRESS`,
+        400
+      );
+    }
+
+    const updated = await prisma.transaction.update({
+      where: { id },
+      data: { status: 'REFUNDED' },
+    });
+
+    console.log(`[ADMIN REFUND] Tx ${tx.reference} → REFUNDED par ${req.user!.userId}`);
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== EXPORT CSV — TRANSACTIONS =====
+export const exportTransactionsCSV = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const transactions = await prisma.transaction.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: { select: { email: true, firstName: true, lastName: true } },
+        beneficiary: { select: { firstName: true, lastName: true, phone: true, operator: true } },
+      },
+    });
+
+    const header = [
+      'reference',
+      'date',
+      'status',
+      'userEmail',
+      'userName',
+      'beneficiaryName',
+      'beneficiaryPhone',
+      'operator',
+      'amountEur',
+      'totalAmountEur',
+      'cardFeeEur',
+      'commissionEur',
+      'netAmountEur',
+      'exchangeRate',
+      'amountXof',
+      'refundReason',
+      'refundedAt',
+    ].join(';');
+
+    const rows = transactions.map((tx) =>
+      [
+        tx.reference,
+        tx.createdAt.toISOString(),
+        tx.status,
+        tx.user.email,
+        `${tx.user.firstName} ${tx.user.lastName}`,
+        `${tx.beneficiary.firstName} ${tx.beneficiary.lastName}`,
+        tx.beneficiary.phone,
+        tx.beneficiary.operator,
+        tx.amountEur.toString(),
+        tx.totalAmountEur.toString(),
+        tx.cardFeeEur.toString(),
+        tx.commissionEur.toString(),
+        tx.netAmountEur.toString(),
+        tx.exchangeRate.toString(),
+        tx.amountXof.toString(),
+        tx.refundReason ?? '',
+        tx.refundedAt?.toISOString() ?? '',
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(';')
+    );
+
+    const csv = '\uFEFF' + header + '\n' + rows.join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="benelyo-transactions-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== EXPORT CSV — UTILISATEURS =====
+export const exportUsersCSV = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const users = await prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        role: true,
+        isVerified: true,
+        kycStatus: true,
+        kycSubmittedAt: true,
+        dateOfBirth: true,
+        address: true,
+        city: true,
+        postalCode: true,
+        country: true,
+        createdAt: true,
+        _count: { select: { transactions: true, beneficiaries: true } },
+      },
+    });
+
+    const header = [
+      'id',
+      'email',
+      'firstName',
+      'lastName',
+      'phone',
+      'role',
+      'isVerified',
+      'kycStatus',
+      'kycSubmittedAt',
+      'dateOfBirth',
+      'address',
+      'city',
+      'postalCode',
+      'country',
+      'transactionsCount',
+      'beneficiariesCount',
+      'createdAt',
+    ].join(';');
+
+    const rows = users.map((u) =>
+      [
+        u.id,
+        u.email,
+        u.firstName,
+        u.lastName,
+        u.phone,
+        u.role,
+        u.isVerified,
+        u.kycStatus,
+        u.kycSubmittedAt?.toISOString() ?? '',
+        u.dateOfBirth?.toISOString() ?? '',
+        u.address ?? '',
+        u.city ?? '',
+        u.postalCode ?? '',
+        u.country ?? '',
+        u._count.transactions,
+        u._count.beneficiaries,
+        u.createdAt.toISOString(),
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(';')
+    );
+
+    const csv = '\uFEFF' + header + '\n' + rows.join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="benelyo-users-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ===== CHART DATA ADMIN (30 derniers jours) =====
+export const getAdminChart = async (
+  _req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const since = new Date();
+    since.setDate(since.getDate() - 29);
+    since.setHours(0, 0, 0, 0);
+
+    const transactions = await prisma.transaction.findMany({
+      where: { createdAt: { gte: since } },
+      select: {
+        amountEur: true,
+        totalAmountEur: true,
+        amountXof: true,
+        commissionEur: true,
+        cardFeeEur: true,
+        status: true,
+        createdAt: true,
+        beneficiary: { select: { operator: true } },
+      },
+    });
+
+    // Volume par jour
+    const dailyMap = new Map<string, { eur: number; xof: number; count: number; commission: number }>();
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(since);
+      d.setDate(d.getDate() + i);
+      dailyMap.set(d.toISOString().slice(0, 10), { eur: 0, xof: 0, count: 0, commission: 0 });
+    }
+
+    for (const tx of transactions) {
+      if (tx.status !== 'SUCCESS') continue;
+      const key = tx.createdAt.toISOString().slice(0, 10);
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.eur += Number(tx.amountEur);
+        entry.xof += Number(tx.amountXof);
+        entry.count += 1;
+        entry.commission += Number(tx.commissionEur);
+      }
+    }
+
+    const dailyVolume = Array.from(dailyMap.entries()).map(([date, v]) => ({
+      date,
+      eur: Math.round(v.eur * 100) / 100,
+      xof: Math.round(v.xof),
+      count: v.count,
+      commission: Math.round(v.commission * 100) / 100,
+    }));
+
+    // Répartition par opérateur (SUCCESS)
+    const byOperator = { MTN: 0, MOOV: 0 };
+    for (const tx of transactions) {
+      if (tx.status !== 'SUCCESS') continue;
+      if (tx.beneficiary.operator === 'MTN') byOperator.MTN += 1;
+      else byOperator.MOOV += 1;
+    }
+
+    // Répartition par statut (toutes)
+    const byStatus: Record<string, number> = {};
+    for (const tx of transactions) {
+      byStatus[tx.status] = (byStatus[tx.status] || 0) + 1;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        dailyVolume,
+        byOperator,
+        byStatus,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};

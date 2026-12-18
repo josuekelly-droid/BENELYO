@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Loader2, Shield, Lock, Unlock } from 'lucide-react';
+import { Search, Loader2, Shield, Lock, Download, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
 
 type User = {
   id: string;
@@ -37,12 +38,15 @@ const KYC_COLORS: Record<string, string> = {
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [kycFilter, setKycFilter] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
+    setError(null);
     try {
       const params: any = {};
       if (search) params.search = search;
@@ -50,8 +54,13 @@ export default function AdminUsersPage() {
       if (kycFilter) params.kycStatus = kycFilter;
       const { data } = await api.get('/admin/users', { params });
       setUsers(data.data);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(
+        err.response?.status === 404
+          ? 'Routes admin introuvables côté serveur.'
+          : err.response?.data?.message || 'Erreur de chargement'
+      );
     } finally {
       setLoading(false);
     }
@@ -62,15 +71,61 @@ export default function AdminUsersPage() {
     return () => clearTimeout(timer);
   }, [search, roleFilter, kycFilter]);
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const response = await api.get('/admin/users/export.csv', {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute(
+        'download',
+        `benelyo-users-${new Date().toISOString().slice(0, 10)}.csv`
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[EXPORT CSV]', err);
+      alert('Erreur lors de l\'export CSV');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="px-6 py-10 md:px-10 lg:px-14 lg:py-14">
-      <div className="mb-8">
-        <h1 className="text-[28px] font-semibold tracking-[-0.03em] md:text-[32px]">
-          Utilisateurs
-        </h1>
-        <p className="mt-1 text-[14px] text-muted">
-          {users.length} compte{users.length > 1 ? 's' : ''} sur la plateforme.
-        </p>
+      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-[-0.03em] md:text-[32px]">
+            Utilisateurs
+          </h1>
+          <p className="mt-1 text-[14px] text-muted">
+            {users.length} compte{users.length > 1 ? 's' : ''} sur la plateforme.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleExport}
+          disabled={exporting || users.length === 0}
+          className="rounded-lg"
+        >
+          {exporting ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              Export…
+            </>
+          ) : (
+            <>
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+              Export CSV
+            </>
+          )}
+        </Button>
       </div>
 
       {/* Filtres */}
@@ -113,6 +168,18 @@ export default function AdminUsersPage() {
       {loading ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-accent" />
+        </div>
+      ) : error ? (
+        <div className="rounded-2xl border border-danger/30 bg-danger/5 p-6">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-danger shrink-0 mt-0.5" />
+            <div>
+              <p className="text-[14px] font-medium text-danger">
+                Impossible de charger les utilisateurs
+              </p>
+              <p className="mt-1 text-[13px] text-muted">{error}</p>
+            </div>
+          </div>
         </div>
       ) : users.length === 0 ? (
         <div className="rounded-2xl border border-border bg-surface-1 p-12 text-center">

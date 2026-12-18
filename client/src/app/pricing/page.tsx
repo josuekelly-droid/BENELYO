@@ -150,12 +150,12 @@ export default function PricingPage() {
       tag: 'Réseau bancaire',
       label: 'Frais carte bancaire',
       rate: `${fmtPct(cardFeePct)} %`,
-      desc: "Prélevé par le réseau bancaire pour chaque paiement par carte. Ce n'est pas notre rémunération — nous ne touchons rien dessus.",
+      desc: "Prélevé par le réseau bancaire pour chaque paiement par carte. Ce n'est pas notre rémunération, nous ne touchons rien dessus.",
       bullets: [
         'Interchange Visa / Mastercard',
         'Authentification 3D Secure v2',
         'Conformité PCI DSS Niveau 1',
-        'Traitement sécurisé FedaPay',
+        'Traitement sécurisé',
       ],
     },
     {
@@ -176,7 +176,7 @@ export default function PricingPage() {
       tag: 'Change garanti',
       label: 'Taux de change',
       rate: `${fmtXof(rate)} XOF/€`,
-      desc: 'Taux garanti, figé au moment de la validation. Il ne change pas pendant la transaction — ce que vous voyez est ce que le bénéficiaire reçoit.',
+      desc: 'Taux garanti, figé au moment de la validation. Il ne change pas pendant la transaction, ce que vous voyez est ce que le bénéficiaire reçoit.',
       bullets: [
         'Verrouillé pour chaque transaction',
         'Aucun autre frais après validation',
@@ -222,7 +222,7 @@ export default function PricingPage() {
   const faqs = [
     {
       q: 'Pourquoi y a-t-il deux frais (carte + service) ?',
-      a: `Le premier (${fmtPct(cardFeePct)} %) couvre le coût brut du réseau bancaire — Visa, Mastercard, 3D Secure, PCI DSS. Nous ne le touchons pas. Le second (${fmtPct(commissionPct)} %) est notre rémunération : infrastructure, support, conformité LCB-FT et frais de décaissement Mobile Money.`,
+      a: `Le premier (${fmtPct(cardFeePct)} %) couvre le coût brut du réseau bancaire : Visa, Mastercard, 3D Secure, PCI DSS. Nous ne le touchons pas. Le second (${fmtPct(commissionPct)} %) est notre rémunération : infrastructure, support, conformité LCB-FT et frais de décaissement Mobile Money.`,
     },
     {
       q: 'Comment le montant est-il calculé concrètement ?',
@@ -242,7 +242,7 @@ export default function PricingPage() {
     },
     {
       q: 'Que se passe-t-il si le transfert échoue ?',
-      a: 'Si le décaissement Mobile Money échoue (numéro invalide, opérateur indisponible, plafond atteint), le montant total débité — frais carte et frais de service inclus — vous est remboursé intégralement sur votre carte.',
+      a: 'Si le décaissement Mobile Money échoue (numéro invalide, opérateur indisponible, plafond atteint), le montant total débité , frais carte et frais de service inclus , vous est remboursé intégralement sur votre carte.',
     },
     {
       q: 'Puis-je recevoir un justificatif pour mes frais ?',
@@ -541,7 +541,7 @@ export default function PricingPage() {
               Calculs basés sur nos tarifs actuels.
             </h2>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted">
-              La ventilation complète — du débit carte jusqu&apos;à la réception sur le portefeuille
+              La ventilation complète du débit carte jusqu&apos;à la réception sur le portefeuille
               Mobile Money.
             </p>
           </div>
@@ -630,7 +630,7 @@ export default function PricingPage() {
                       <strong className="text-foreground">
                         Frais carte · {fmtPct(cardFeePct)} %
                       </strong>{' '}
-                      — coût brut du réseau Visa/Mastercard (interchange, 3D Secure, PCI DSS).
+                      coût brut du réseau Visa/Mastercard (interchange, 3D Secure, PCI DSS).
                       Nous ne touchons aucune marge dessus.
                     </span>
                   </li>
@@ -640,14 +640,14 @@ export default function PricingPage() {
                       <strong className="text-foreground">
                         Frais service · {fmtPct(commissionPct)} %
                       </strong>{' '}
-                      — notre rémunération : infrastructure, support 7j/7, conformité LCB-FT et
+                      notre rémunération : infrastructure, support 7j/7, conformité LCB-FT et
                       frais opérateurs Mobile Money.
                     </span>
                   </li>
                   <li className="flex gap-3">
                     <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                     <span>
-                      <strong className="text-foreground">Marge de lissage FX</strong> — intégrée
+                      <strong className="text-foreground">Marge de lissage FX</strong> intégrée
                       au taux {fmtXof(rate)} XOF/€ pour couvrir la volatilité quotidienne et la
                       compensation.
                     </span>

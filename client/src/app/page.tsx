@@ -218,7 +218,7 @@ export default function Home() {
   const faqs = [
     {
       q: 'Quels opérateurs Mobile Money sont pris en charge au Bénin ?',
-      a: "Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n'a besoin d'aucun compte bancaire — un simple numéro de téléphone suffit.",
+      a: "Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n'a besoin d'aucun compte bancaire , un simple numéro de téléphone suffit.",
     },
     {
       q: 'Comment sont calculés les frais et le taux de change ?',
@@ -226,7 +226,7 @@ export default function Home() {
         displayCardFeePct !== undefined &&
         displayCommissionPct !== undefined &&
         rate !== undefined
-          ? `Le montant saisi correspond au total débité sur votre carte. Il inclut les frais de carte (${displayCardFeePct} %) et les frais de service BENELYO (${displayCommissionPct} %). Le taux de change est verrouillé à ${fmtXof(rate)} XOF/€ au moment de la validation — aucun frais caché à l'arrivée.`
+          ? `Le montant saisi correspond au total débité sur votre carte. Il inclut les frais de carte (${displayCardFeePct} %) et les frais de service BENELYO (${displayCommissionPct} %). Le taux de change est verrouillé à ${fmtXof(rate)} XOF/€ au moment de la validation , aucun frais caché à l'arrivée.`
           : 'Les frais de carte, les frais de service et le taux de change verrouillé sont récupérés en direct et affichés avant toute validation.',
     },
     {
@@ -238,7 +238,7 @@ export default function Home() {
     },
     {
       q: 'Quelles cartes bancaires sont acceptées ?',
-      a: 'Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure. Les paiements sont traités par un prestataire certifié PCI DSS Niveau 1 — vos données bancaires ne transitent jamais par nos serveurs.',
+      a: 'Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure. Les paiements sont traités par un prestataire certifié PCI DSS Niveau 1 , vos données bancaires ne transitent jamais par nos serveurs.',
     },
     {
       q: 'Mes données bancaires sont-elles sécurisées ?',

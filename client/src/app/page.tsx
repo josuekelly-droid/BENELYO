@@ -12,27 +12,41 @@ import { Simulator } from '@/components/marketing/Simulator';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
-const EXAMPLE_AMOUNT = 50; // montant utilisé pour le H1 narratif
+const EXAMPLE_AMOUNT = 50; // total débité (modèle B)
 
 export default function Home() {
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Valeurs dynamiques (fallback affichage pendant chargement)
+  // ===== Valeurs dynamiques =====
   const rate = settings?.exchangeRate ?? 650;
-  const commissionRate = settings?.commissionRate ?? 0.02;
-  const commissionPercent = Math.round(commissionRate * 100);
-  const exampleReceived = Math.round(
-    EXAMPLE_AMOUNT * (1 - commissionRate) * rate
-  );
+  const commissionRate = settings?.commissionRate ?? 0.055;
+  const cardFeeRate = settings?.cardFeeRate ?? 0.035;
+
+  // Formattage propre (5.5% au lieu de 6%)
+  const commissionPercent = commissionRate * 100;
+  const displayCommissionPct = Number.isInteger(commissionPercent)
+    ? commissionPercent
+    : commissionPercent.toFixed(1);
+
+  const cardFeePercent = cardFeeRate * 100;
+  const displayCardFeePct = Number.isInteger(cardFeePercent)
+    ? cardFeePercent
+    : cardFeePercent.toFixed(1);
+
+  // ===== Model B : EXAMPLE_AMOUNT est le TOTAL débité =====
+  const exampleAmountSent = EXAMPLE_AMOUNT * (1 - cardFeeRate);
+  const exampleNetAmount = exampleAmountSent * (1 - commissionRate);
+  const exampleReceived = Math.floor(exampleNetAmount * rate);
 
   const formatXof = (val: number) => val.toLocaleString('fr-FR');
 
+  // ===== Trust badges : cartes + opérateurs + sécurité =====
   const paymentBrands = [
     {
       name: 'Visa',
-      // role: 'Émission carte',
+      type: 'image' as const,
       src: '/brands/visa.svg',
       width: 82,
       height: 28,
@@ -40,7 +54,7 @@ export default function Home() {
     },
     {
       name: 'Mastercard',
-      // role: 'Émission carte',
+      type: 'image' as const,
       src: '/brands/mastercard.svg',
       width: 70,
       height: 28,
@@ -48,7 +62,7 @@ export default function Home() {
     },
     {
       name: 'MTN MoMo',
-      // role: 'Livraison Bénin',
+      type: 'image' as const,
       src: '/brands/mtn-momo.svg',
       width: 36,
       height: 36,
@@ -57,7 +71,7 @@ export default function Home() {
     },
     {
       name: 'Moov Money',
-      // role: 'Livraison Bénin',
+      type: 'image' as const,
       src: '/brands/moov-africa.png',
       width: 104,
       height: 36,
@@ -65,12 +79,25 @@ export default function Home() {
       badgeClassName: 'h-10 rounded-xl bg-[#111111] px-3 py-1.5',
     },
     {
-      name: 'FedaPay',
-      // role: 'Compensation',
-      src: '/brands/fedapay.svg',
+      name: 'CinetPay',
+      type: 'image' as const,
+      src: '/brands/cinetpay.svg',
       width: 108,
       height: 24,
-      className: 'h-5 w-auto',
+      className: 'h-6 w-auto',
+      badgeClassName: 'h-10 rounded-xl bg-[#111111] px-3 py-1.5',
+    },
+    {
+      name: 'PCI DSS',
+      type: 'badge' as const,
+      label: 'PCI DSS',
+      sub: 'Compliant',
+    },
+    {
+      name: '3D Secure',
+      type: 'badge' as const,
+      label: '3D Secure',
+      sub: 'v2',
     },
   ];
 
@@ -94,7 +121,7 @@ export default function Home() {
       label: 'Taux verrouillé',
       title: "Montant exact garanti à l'arrivée",
       desc: "Le taux de change et les frais sont figés avant validation. Le montant affiché sur le bordereau est celui reçu au Bénin.",
-      proof: `${formatXof(rate)} XOF/€ · Frais ${commissionPercent} %`,
+      proof: `${formatXof(rate)} XOF/€ · Service ${displayCommissionPct} %`,
     },
   ];
 
@@ -102,13 +129,13 @@ export default function Home() {
     {
       stage: 'Départ · Europe',
       title: 'Montant et bénéficiaire',
-      desc: `Saisissez ${EXAMPLE_AMOUNT} € minimum, choisissez votre destinataire et son opérateur Mobile Money.`,
+      desc: `Saisissez votre budget (min. ${EXAMPLE_AMOUNT} €), choisissez votre destinataire et son opérateur Mobile Money.`,
       duration: '~20 secondes',
     },
     {
       stage: 'Compensation',
       title: 'Règlement sécurisé par carte',
-      desc: "Validez par Visa ou Mastercard avec authentification forte. Le taux est verrouillé à cet instant.",
+      desc: 'Validez par Visa ou Mastercard avec authentification forte 3D Secure. Le taux est verrouillé à cet instant.',
       duration: '~45 secondes',
     },
     {
@@ -122,19 +149,35 @@ export default function Home() {
   const faqs = [
     {
       q: 'Quels opérateurs Mobile Money sont pris en charge au Bénin ?',
-      a: "Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n'a besoin d'aucun compte bancaire.",
+      a: "Vous pouvez livrer directement sur MTN MoMo et Moov Money. Le bénéficiaire n'a besoin d'aucun compte bancaire — un simple numéro de téléphone suffit.",
     },
     {
       q: 'Comment sont calculés les frais et le taux de change ?',
-      a: `Les frais fixes sont de ${commissionPercent} % sur le montant envoyé, avec un taux verrouillé à ${formatXof(rate)} XOF/€ affiché avant validation. Aucun frais caché à l'arrivée.`,
+      a: `Le montant que vous saisissez correspond au total débité sur votre carte. Il inclut les frais de carte (${displayCardFeePct} %) et les frais de service BENELYO (${displayCommissionPct} %). Le taux de change est verrouillé à ${formatXof(rate)} XOF/€ au moment de la validation — aucun frais caché à l'arrivée.`,
     },
     {
       q: 'Quel est le montant minimum et le délai de réception ?',
-      a: `Le minimum par transfert est de ${EXAMPLE_AMOUNT} €. Une fois le paiement par carte validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.`,
+      a: `Le total minimum par transfert est de ${EXAMPLE_AMOUNT} €, soit ${formatXof(exampleReceived)} XOF reçus par le bénéficiaire. Une fois le paiement validé en 3D Secure, les fonds arrivent en moyenne en 45 secondes.`,
     },
     {
       q: 'Quelles cartes bancaires sont acceptées ?',
-      a: 'Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure, orchestrées via FedaPay.',
+      a: "Toutes les cartes Visa et Mastercard émises en Europe et compatibles 3D Secure. Les paiements sont traités par un prestataire certifié PCI DSS Niveau 1 — vos données bancaires ne transitent jamais par nos serveurs.",
+    },
+    {
+      q: 'Mes données bancaires sont-elles sécurisées ?',
+      a: "Oui. Les paiements par carte sont traités par un prestataire certifié PCI DSS Niveau 1, avec authentification forte 3D Secure (obligatoire pour les transactions en Europe). BENELYO n'a jamais accès à votre numéro complet de carte.",
+    },
+    {
+      q: 'Que se passe-t-il si le bénéficiaire ne reçoit pas les fonds ?',
+      a: "Si le décaissement échoue (numéro invalide, opérateur indisponible), le montant vous est automatiquement remboursé sur votre carte sous 3 à 5 jours ouvrés. Vous êtes notifié par email à chaque étape.",
+    },
+    {
+      q: 'Comment vérifier mon identité (KYC) ?',
+      a: "Conformément à la réglementation LCB-FT, une vérification d'identité est requise avant votre premier transfert. Elle se fait dans votre espace en quelques minutes : pièce d'identité (recto/verso), selfie, puis validation sous 24 h par notre équipe.",
+    },
+    {
+      q: "Puis-je envoyer vers d'autres pays que le Bénin ?",
+      a: "Pour l'instant, le corridor France → Bénin est le seul couvert. D'autres destinations africaines (Côte d'Ivoire, Sénégal, Togo) sont à l'étude et seront annoncées prochainement.",
     },
   ];
 
@@ -201,7 +244,7 @@ export default function Home() {
                 className="mt-10 grid max-w-[520px] grid-cols-3 rounded-2xl border border-border bg-surface-1/80"
               >
                 {[
-                  { label: 'Frais fixes', value: String(commissionPercent), unit: '%' },
+                  { label: 'Frais service', value: String(displayCommissionPct), unit: '%' },
                   { label: 'Taux', value: formatXof(rate), unit: 'XOF/€' },
                   { label: 'Délai moyen', value: '45', unit: 'sec' },
                 ].map((stat, index) => (
@@ -247,28 +290,36 @@ export default function Home() {
         {/* ===== PAYMENT NETWORK ===== */}
         <section className="relative border-y border-border bg-surface-1/70 py-6">
           <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
               {paymentBrands.map((brand) => (
                 <div
                   key={brand.name}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 transition-colors duration-200 hover:border-border-strong"
                 >
                   <div
-                    className={`flex h-9 items-center justify-center ${
-                      brand.badgeClassName ?? ''
+                    className={`flex h-10 items-center justify-center ${
+                      brand.type === 'image' ? brand.badgeClassName ?? '' : ''
                     }`}
                   >
-                    <Image
-                      src={brand.src}
-                      alt={brand.name}
-                      width={brand.width}
-                      height={brand.height}
-                      className={brand.className}
-                    />
+                    {brand.type === 'image' ? (
+                      <Image
+                        src={brand.src}
+                        alt={brand.name}
+                        width={brand.width}
+                        height={brand.height}
+                        className={brand.className}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center leading-tight">
+                        <span className="font-mono text-[13px] font-bold tracking-tight text-foreground">
+                          {brand.label}
+                        </span>
+                        <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-muted-2">
+                          {brand.sub}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-2">
-                    {/* {brand.role} */}
-                  </span>
                 </div>
               ))}
             </div>
@@ -281,7 +332,6 @@ export default function Home() {
           className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28"
         >
           <div className="grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
-            {/* Colonne gauche — corrigée, fermée AVANT la droite */}
             <div>
               <h2 className="max-w-md text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Une ligne directe. Sans détour coûteux.
@@ -294,7 +344,6 @@ export default function Home() {
               <Simulator />
             </div>
 
-            {/* Colonne droite — séparée */}
             <div className="flex flex-col gap-4 lg:pt-12">
               {guarantees.map((item, index) => {
                 const Icon = item.icon;
@@ -417,9 +466,22 @@ export default function Home() {
           <div className="container mx-auto max-w-screen-2xl px-6">
             <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
               <div>
+                <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                  Questions fréquentes
+                </p>
                 <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[42px]">
                   Tout est clair avant l&apos;envoi.
                 </h2>
+                <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">
+                  Une question qui n&apos;est pas listée ?{' '}
+                  <a
+                    href="mailto:support@benelyo.com"
+                    className="text-accent hover:underline"
+                  >
+                    Contactez notre support
+                  </a>
+                  .
+                </p>
               </div>
 
               <div className="divide-y divide-border rounded-2xl border border-border bg-surface-1/40">
@@ -535,9 +597,16 @@ export default function Home() {
         <footer className="border-t border-border bg-surface-1/50 py-12">
           <div className="container mx-auto flex max-w-screen-2xl flex-col justify-between gap-8 px-6 md:flex-row md:items-center">
             <div>
-              <span className="text-[14px] font-bold tracking-[0.08em] text-foreground">
-                BENELYO
-              </span>
+              {/* ✅ Logo identique au header */}
+              <Link
+                href="/"
+                className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
+                  BENELYO
+                </span>
+                <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
+              </Link>
               <p className="mt-1.5 text-[13px] text-muted">
                 Corridor France — Bénin · Paiement par carte, livraison Mobile
                 Money.
@@ -546,6 +615,9 @@ export default function Home() {
             <div className="flex flex-wrap gap-6 text-[13px] text-muted">
               <Link href="#features" className="hover:text-foreground">
                 Simulateur
+              </Link>
+              <Link href="/pricing" className="hover:text-foreground">
+                Tarifs
               </Link>
               <Link href="#how" className="hover:text-foreground">
                 Étapes

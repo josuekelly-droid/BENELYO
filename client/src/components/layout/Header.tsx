@@ -111,7 +111,7 @@ export function Header() {
             Comment ça marche
           </Link>
           <Link
-            href="/#pricing"
+            href="/pricing"
             className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Tarifs
@@ -210,7 +210,7 @@ export function Header() {
                   Comment ça marche
                 </Link>
                 <Link
-                  href="/#pricing"
+                  href="/pricing"
                   onClick={closeMobile}
                   className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
                 >

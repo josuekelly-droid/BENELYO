@@ -12,7 +12,45 @@ import { Simulator } from '@/components/marketing/Simulator';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
-const EXAMPLE_AMOUNT = 50; // total débité (modèle B)
+const EXAMPLE_AMOUNT = 50;
+
+// ===== Type partagé pour les logos =====
+type Brand = {
+  name: string;
+  src: string;
+  width: number;
+  height: number;
+  className: string;
+  badgeClassName?: string;
+};
+
+// ===== Composant réutilisable BrandLogo =====
+function BrandLogo({ brand }: { brand: Brand }) {
+  if (brand.badgeClassName) {
+    return (
+      <div
+        className={`flex shrink-0 items-center justify-center ${brand.badgeClassName}`}
+      >
+        <Image
+          src={brand.src}
+          alt={brand.name}
+          width={brand.width}
+          height={brand.height}
+          className={brand.className}
+        />
+      </div>
+    );
+  }
+  return (
+    <Image
+      src={brand.src}
+      alt={brand.name}
+      width={brand.width}
+      height={brand.height}
+      className={`shrink-0 ${brand.className}`}
+    />
+  );
+}
 
 export default function Home() {
   const prefersReducedMotion = useReducedMotion();
@@ -24,7 +62,6 @@ export default function Home() {
   const commissionRate = settings?.commissionRate ?? 0.055;
   const cardFeeRate = settings?.cardFeeRate ?? 0.035;
 
-  // Formattage propre (5.5% au lieu de 6%)
   const commissionPercent = commissionRate * 100;
   const displayCommissionPct = Number.isInteger(commissionPercent)
     ? commissionPercent
@@ -35,26 +72,24 @@ export default function Home() {
     ? cardFeePercent
     : cardFeePercent.toFixed(1);
 
-  // ===== Model B : EXAMPLE_AMOUNT est le TOTAL débité =====
+  // ===== Model B =====
   const exampleAmountSent = EXAMPLE_AMOUNT * (1 - cardFeeRate);
   const exampleNetAmount = exampleAmountSent * (1 - commissionRate);
   const exampleReceived = Math.floor(exampleNetAmount * rate);
 
   const formatXof = (val: number) => val.toLocaleString('fr-FR');
 
-  // ===== Trust badges : cartes + opérateurs + sécurité =====
-  const paymentBrands = [
+  // ===== Trust badges : 7 logos =====
+  const paymentBrands: Brand[] = [
     {
       name: 'Visa',
-      type: 'image' as const,
       src: '/brands/visa.svg',
       width: 82,
       height: 28,
-      className: 'h-12 w-auto brightness-0',
+      className: 'h-11 w-auto brightness-0',
     },
     {
       name: 'Mastercard',
-      type: 'image' as const,
       src: '/brands/mastercard.svg',
       width: 70,
       height: 28,
@@ -62,7 +97,6 @@ export default function Home() {
     },
     {
       name: 'MTN MoMo',
-      type: 'image' as const,
       src: '/brands/mtn-momo.svg',
       width: 36,
       height: 36,
@@ -71,7 +105,6 @@ export default function Home() {
     },
     {
       name: 'Moov Money',
-      type: 'image' as const,
       src: '/brands/moov-africa.png',
       width: 104,
       height: 36,
@@ -80,7 +113,6 @@ export default function Home() {
     },
     {
       name: 'CinetPay',
-      type: 'image' as const,
       src: '/brands/cinetpay.svg',
       width: 108,
       height: 24,
@@ -89,15 +121,17 @@ export default function Home() {
     },
     {
       name: 'PCI DSS',
-      type: 'badge' as const,
-      label: 'PCI DSS',
-      sub: 'Compliant',
+      src: '/brands/pci-dss.svg',
+      width: 168,
+      height: 48,
+      className: 'h-10 w-auto',
     },
     {
       name: '3D Secure',
-      type: 'badge' as const,
-      label: '3D Secure',
-      sub: 'v2',
+      src: '/brands/3d-secure.svg',
+      width: 168,
+      height: 48,
+      className: 'h-10 w-auto',
     },
   ];
 
@@ -287,43 +321,41 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ===== PAYMENT NETWORK ===== */}
-        <section className="relative border-y border-border bg-surface-1/70 py-6">
-          <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
-              {paymentBrands.map((brand) => (
-                <div
-                  key={brand.name}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 transition-colors duration-200 hover:border-border-strong"
-                >
-                  <div
-                    className={`flex h-10 items-center justify-center ${
-                      brand.type === 'image' ? brand.badgeClassName ?? '' : ''
-                    }`}
-                  >
-                    {brand.type === 'image' ? (
-                      <Image
-                        src={brand.src}
-                        alt={brand.name}
-                        width={brand.width}
-                        height={brand.height}
-                        className={brand.className}
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center leading-tight">
-                        <span className="font-mono text-[13px] font-bold tracking-tight text-foreground">
-                          {brand.label}
-                        </span>
-                        <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-muted-2">
-                          {brand.sub}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* ===== TRUST MARQUEE ===== */}
+        <section className="relative overflow-hidden border-y border-border bg-surface-1/70 py-12">
+          <div className="container mx-auto mb-8 max-w-screen-2xl px-6">
+            <p className="text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted-2">
+              Cartes internationales · Mobile Money · Conformité bancaire
+            </p>
           </div>
+
+          {prefersReducedMotion ? (
+            /* Fallback statique — accessibilité */
+            <div className="container mx-auto max-w-screen-2xl px-6">
+              <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
+                {paymentBrands.map((brand) => (
+                  <BrandLogo key={brand.name} brand={brand} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* Carrousel défilant avec fade edges */
+            <div
+              className="relative overflow-hidden"
+              style={{
+                maskImage:
+                  'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+              }}
+            >
+              <div className="animate-marquee flex w-max items-center gap-16 hover:[animation-play-state:paused]">
+                {[...paymentBrands, ...paymentBrands].map((brand, i) => (
+                  <BrandLogo key={`${brand.name}-${i}`} brand={brand} />
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* ===== SIMULATEUR + GARANTIES ===== */}
@@ -597,7 +629,6 @@ export default function Home() {
         <footer className="border-t border-border bg-surface-1/50 py-12">
           <div className="container mx-auto flex max-w-screen-2xl flex-col justify-between gap-8 px-6 md:flex-row md:items-center">
             <div>
-              {/* ✅ Logo identique au header */}
               <Link
                 href="/"
                 className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"

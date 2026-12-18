@@ -61,14 +61,12 @@ export default function PricingPage() {
   const heroExample = compute(EXAMPLE_MIN);
   const examples = EXAMPLES.map(compute);
 
-  // ===== Sections =====
+  // ===== Fees (plus de champ num) =====
   const fees = [
     {
-      num: '01',
       icon: CreditCard,
       label: 'Frais carte bancaire',
       rate: `${fmtPct(cardFeePct)} %`,
-      included: true,
       desc: "Prélevé par le réseau bancaire pour chaque paiement par carte. Ce n'est pas notre rémunération — nous ne touchons rien dessus.",
       bullets: [
         'Interchange Visa / Mastercard',
@@ -78,11 +76,9 @@ export default function PricingPage() {
       ],
     },
     {
-      num: '02',
       icon: TrendingUp,
       label: 'Frais de service BENELYO',
       rate: `${fmtPct(commissionPct)} %`,
-      included: true,
       desc: "Notre rémunération, sur le montant envoyé. Elle couvre l'infrastructure, le support, la conformité et les frais de décaissement Mobile Money.",
       bullets: [
         'Serveurs, base de données, Redis',
@@ -93,11 +89,9 @@ export default function PricingPage() {
       ],
     },
     {
-      num: '03',
       icon: Lock,
       label: 'Taux de change',
       rate: `${fmtXof(rate)} XOF/€`,
-      included: true,
       desc: "Taux garanti, figé au moment de la validation. Il ne change pas pendant la transaction — ce que vous voyez est ce que le bénéficiaire reçoit.",
       bullets: [
         'Verrouillé pour chaque transaction',
@@ -150,7 +144,7 @@ export default function PricingPage() {
         <Header />
 
         {/* ===== HERO ===== */}
-        <section className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-12 lg:pb-24 lg:pt-16">
+        <section className="relative container mx-auto max-w-screen-2xl px-6 pb-24 pt-12 lg:pb-32 lg:pt-20">
           <div className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:items-center">
             <div>
               <motion.p
@@ -178,18 +172,17 @@ export default function PricingPage() {
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.16, ease: EASE }}
-                className="mt-6 max-w-[520px] text-[16px] leading-relaxed text-muted"
+                className="mt-7 max-w-[520px] text-[16px] leading-relaxed text-muted"
               >
                 Trois frais. Tous affichés avant la validation. Aucun ajout
                 caché, aucune conversion surprise, aucun frais après coup.
               </motion.p>
 
-              {/* Stat cards : les 3 frais */}
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.24, ease: EASE }}
-                className="mt-10 grid max-w-[560px] grid-cols-3 rounded-2xl border border-border bg-surface-1/80"
+                className="mt-12 grid max-w-[560px] grid-cols-3 rounded-2xl border border-border bg-surface-1/80"
               >
                 {[
                   { label: 'Frais carte', value: fmtPct(cardFeePct), unit: '%' },
@@ -219,7 +212,7 @@ export default function PricingPage() {
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.32, ease: EASE }}
-                className="mt-8 flex flex-col gap-3 sm:flex-row"
+                className="mt-10 flex flex-col gap-3 sm:flex-row"
               >
                 <Link href="/register">
                   <Button size="lg" className="group min-w-48 rounded-xl">
@@ -235,7 +228,6 @@ export default function PricingPage() {
               </motion.div>
             </div>
 
-            {/* Carte récap exemple */}
             <motion.div
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
@@ -311,45 +303,40 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== FEE STRUCTURE (3 cards) ===== */}
-        <section className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28">
+        {/* ===== FEE STRUCTURE — CENTRÉE ===== */}
+        <section className="relative border-t border-border bg-surface-1/70 py-28 lg:py-36">
           <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="mb-14 max-w-2xl">
-              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                01 — Structure des frais
+            <div className="mx-auto mb-16 max-w-2xl text-center">
+              <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                Structure des frais
               </p>
               <h2 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Trois frais. Chacun justifié.
               </h2>
-              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
+              <p className="mt-6 text-[15px] leading-relaxed text-muted">
                 Aucun frais caché. Aucun frais variable. Aucun frais
                 d&apos;adhésion. Voici exactement ce que vous payez et ce que
                 cela couvre.
               </p>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
               {fees.map((fee, i) => {
                 const Icon = fee.icon;
                 return (
                   <motion.article
-                    key={fee.num}
+                    key={fee.label}
                     initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.25 }}
                     transition={{ duration: 0.55, delay: i * 0.08, ease: EASE }}
-                    className="group rounded-2xl border border-border bg-background p-6 md:p-7 transition-colors hover:border-accent/40"
+                    className="group rounded-2xl border border-border bg-background p-7 transition-colors hover:border-accent/40 md:p-8"
                   >
-                    <div className="mb-6 flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-1 text-accent">
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-2">
-                          {fee.num}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[24px] font-bold tabular-nums tracking-tight text-foreground">
+                    <div className="mb-7 flex items-start justify-between">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-1 text-accent">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="font-mono text-[26px] font-bold tabular-nums tracking-tight text-foreground">
                         {fee.rate}
                       </span>
                     </div>
@@ -357,11 +344,11 @@ export default function PricingPage() {
                     <h3 className="text-[20px] font-semibold tracking-[-0.02em]">
                       {fee.label}
                     </h3>
-                    <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
+                    <p className="mt-3 text-[14px] leading-relaxed text-muted">
                       {fee.desc}
                     </p>
 
-                    <ul className="mt-5 space-y-2 border-t border-dashed border-border pt-5 text-[13px] text-muted">
+                    <ul className="mt-6 space-y-2.5 border-t border-dashed border-border pt-6 text-[13px] text-muted">
                       {fee.bullets.map((b) => (
                         <li key={b} className="flex items-start gap-2">
                           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
@@ -376,22 +363,22 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== EXAMPLES ===== */}
-        <section className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28">
-          <div className="mb-14 max-w-2xl">
-            <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-              02 — Exemples concrets
+        {/* ===== EXAMPLES — gauche/droite ===== */}
+        <section className="relative container mx-auto max-w-screen-2xl px-6 py-28 lg:py-36">
+          <div className="mb-16 max-w-2xl">
+            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+              Exemples concrets
             </p>
             <h2 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
               Trois montants, trois calculs.
             </h2>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
+            <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
               Pour chaque montant, la ventilation complète — du débit carte
               jusqu&apos;à la réception Mobile Money.
             </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-3">
             {examples.map((ex, i) => (
               <motion.div
                 key={ex.total}
@@ -399,15 +386,15 @@ export default function PricingPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 0.55, delay: i * 0.08, ease: EASE }}
-                className="rounded-2xl border border-border bg-background p-6 md:p-7"
+                className="rounded-2xl border border-border bg-background p-7 md:p-8"
               >
-                <div className="mb-5 flex items-baseline justify-between">
+                <div className="mb-6 flex items-baseline justify-between">
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-2">
                     Transfert {fmtEur(ex.total)} €
                   </p>
                 </div>
 
-                <div className="space-y-2.5 font-mono text-[12px]">
+                <div className="space-y-3 font-mono text-[12px]">
                   <div className="flex justify-between">
                     <span className="text-muted">Montant envoyé</span>
                     <span className="tabular-nums text-foreground">
@@ -426,7 +413,7 @@ export default function PricingPage() {
                       {fmtEur(ex.commission)} €
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-dashed border-border pt-2.5">
+                  <div className="flex justify-between border-t border-dashed border-border pt-3">
                     <span className="text-muted">Total débité</span>
                     <span className="tabular-nums font-semibold text-foreground">
                       {fmtEur(ex.total)} €
@@ -434,11 +421,11 @@ export default function PricingPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 px-4 py-3">
+                <div className="mt-6 rounded-xl border border-accent/20 bg-accent/5 px-4 py-3.5">
                   <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
                     Bénéficiaire reçoit
                   </p>
-                  <p className="mt-1 font-mono text-[22px] font-bold leading-none tracking-tight text-accent tabular-nums">
+                  <p className="mt-1.5 font-mono text-[22px] font-bold leading-none tracking-tight text-accent tabular-nums">
                     {fmtXof(ex.received)}{' '}
                     <span className="text-[13px]">XOF</span>
                   </p>
@@ -448,12 +435,12 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== WHY THESE FEES ===== */}
-        <section className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28">
+        {/* ===== WHY THESE FEES — gauche/droite ===== */}
+        <section className="relative border-t border-border bg-surface-1/70 py-28 lg:py-36">
           <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="mb-14 max-w-2xl">
-              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                03 — Pourquoi ces frais
+            <div className="mb-16 max-w-2xl">
+              <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                Pourquoi ces frais
               </p>
               <h2 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Ce que nous prélevons.
@@ -463,23 +450,22 @@ export default function PricingPage() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              {/* Ce que nous prélevons */}
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 0.55, ease: EASE }}
-                className="rounded-2xl border border-border bg-background p-6 md:p-8"
+                className="rounded-2xl border border-border bg-background p-7 md:p-9"
               >
-                <div className="mb-5 flex items-center gap-2.5">
+                <div className="mb-6 flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-success" />
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                     Ce que nous prélevons
                   </p>
                 </div>
-                <ul className="space-y-4 text-[14px] leading-relaxed text-muted">
+                <ul className="space-y-5 text-[14px] leading-relaxed text-muted">
                   <li className="flex gap-3">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                     <span>
                       <strong className="text-foreground">
                         Frais carte · {fmtPct(cardFeePct)} %
@@ -490,7 +476,7 @@ export default function PricingPage() {
                     </span>
                   </li>
                   <li className="flex gap-3">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                     <span>
                       <strong className="text-foreground">
                         Frais service · {fmtPct(commissionPct)} %
@@ -501,7 +487,7 @@ export default function PricingPage() {
                     </span>
                   </li>
                   <li className="flex gap-3">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                     <span>
                       <strong className="text-foreground">
                         Marge de lissage FX
@@ -513,21 +499,20 @@ export default function PricingPage() {
                 </ul>
               </motion.div>
 
-              {/* Ce que nous NE prélevons PAS */}
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 0.55, delay: 0.08, ease: EASE }}
-                className="rounded-2xl border border-border bg-background p-6 md:p-8"
+                className="rounded-2xl border border-border bg-background p-7 md:p-9"
               >
-                <div className="mb-5 flex items-center gap-2.5">
+                <div className="mb-6 flex items-center gap-2.5">
                   <XCircle className="h-4 w-4 text-muted-2" />
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                     Ce que nous ne prélevons pas
                   </p>
                 </div>
-                <ul className="space-y-3 text-[14px] leading-relaxed text-muted">
+                <ul className="space-y-3.5 text-[14px] leading-relaxed text-muted">
                   {[
                     "Frais d'ouverture de compte",
                     'Frais mensuels de tenue',
@@ -548,23 +533,23 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== COMPARISON ===== */}
-        <section className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-28">
-          <div className="mb-14 max-w-2xl">
-            <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-              04 — Comparé aux alternatives
+        {/* ===== COMPARISON — gauche/droite ===== */}
+        <section className="relative container mx-auto max-w-screen-2xl px-6 py-28 lg:py-36">
+          <div className="mb-16 max-w-2xl">
+            <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+              Comparé aux alternatives
             </p>
             <h2 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
               Transparence, pas promesse.
             </h2>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
+            <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
               Nous ne prétendons pas être les moins chers. Nous prétendons que
               vous savez exactement ce que vous payez — avant de payer.
             </p>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-border bg-background">
-            <div className="grid grid-cols-[1.4fr_1fr_1fr] border-b border-border bg-surface-1 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div className="grid grid-cols-[1.4fr_1fr_1fr] border-b border-border bg-surface-1 px-6 py-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
               <span>Critère</span>
               <span>BENELYO</span>
               <span className="hidden md:block">Virement bancaire</span>
@@ -617,7 +602,7 @@ export default function PricingPage() {
             ].map((row, i) => (
               <div
                 key={row.critere}
-                className={`grid grid-cols-[1.4fr_1fr_1fr] items-center gap-4 px-5 py-4 text-[13px] md:grid-cols-[1.4fr_1fr_1fr_1fr] ${
+                className={`grid grid-cols-[1.4fr_1fr_1fr] items-center gap-4 px-6 py-5 text-[13px] md:grid-cols-[1.4fr_1fr_1fr_1fr] ${
                   i > 0 ? 'border-t border-border' : ''
                 }`}
               >
@@ -641,19 +626,19 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== WHAT FEES COVER ===== */}
-        <section className="relative border-t border-border bg-surface-1/70 py-24 lg:py-28">
+        {/* ===== WHAT FEES COVER — gauche/droite ===== */}
+        <section className="relative border-t border-border bg-surface-1/70 py-28 lg:py-36">
           <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="mb-14 max-w-2xl">
-              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
-                05 — À quoi servent concrètement les {fmtPct(commissionPct)} %
+            <div className="mb-16 max-w-2xl">
+              <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                À quoi servent concrètement les {fmtPct(commissionPct)} %
               </p>
               <h2 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.035em] md:text-[50px]">
                 Derrière chaque frais, un coût réel.
               </h2>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
               {[
                 {
                   icon: Server,
@@ -684,15 +669,15 @@ export default function PricingPage() {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.25 }}
                     transition={{ duration: 0.5, delay: i * 0.08, ease: EASE }}
-                    className="rounded-2xl border border-border bg-background p-6"
+                    className="rounded-2xl border border-border bg-background p-7"
                   >
-                    <span className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-1 text-accent">
+                    <span className="mb-6 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-1 text-accent">
                       <Icon className="h-5 w-5" />
                     </span>
                     <h3 className="text-[16px] font-semibold tracking-[-0.01em]">
                       {item.title}
                     </h3>
-                    <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                    <p className="mt-2.5 text-[13px] leading-relaxed text-muted">
                       {item.desc}
                     </p>
                   </motion.div>
@@ -702,18 +687,18 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== FAQ ===== */}
-        <section className="relative border-t border-border bg-background py-20 lg:py-24">
+        {/* ===== FAQ — gauche/droite ===== */}
+        <section className="relative border-t border-border bg-background py-28 lg:py-36">
           <div className="container mx-auto max-w-screen-2xl px-6">
-            <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
+            <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
               <div>
-                <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
+                <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                   Questions fréquentes
                 </p>
                 <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[42px]">
                   Tout est clair avant l&apos;envoi.
                 </h2>
-                <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">
+                <p className="mt-5 max-w-sm text-[14px] leading-relaxed text-muted">
                   Une question qui n&apos;est pas listée ?{' '}
                   <a
                     href="mailto:support@benelyo.com"
@@ -729,7 +714,7 @@ export default function PricingPage() {
                 {faqs.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
-                    <div key={item.q} className="px-6 py-5">
+                    <div key={item.q} className="px-6 py-6">
                       <button
                         type="button"
                         aria-expanded={isOpen}
@@ -768,7 +753,7 @@ export default function PricingPage() {
                             }}
                             className="overflow-hidden"
                           >
-                            <p className="pt-3 text-[14px] leading-relaxed text-muted">
+                            <p className="pt-4 text-[14px] leading-relaxed text-muted">
                               {item.a}
                             </p>
                           </motion.div>
@@ -782,32 +767,30 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* ===== CTA ===== */}
-        <section className="relative container mx-auto max-w-screen-2xl px-6 pb-20 pt-8">
+        {/* ===== CTA — CENTRÉE ===== */}
+        <section className="relative container mx-auto max-w-screen-2xl px-6 py-24 lg:py-32">
           <motion.div
             initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.65, ease: EASE }}
-            className="relative overflow-hidden rounded-3xl bg-[#111111] px-7 py-12 text-white md:px-14 md:py-16"
+            className="relative overflow-hidden rounded-3xl bg-[#111111] px-7 py-16 text-white md:px-14 md:py-24"
           >
-            <div className="relative flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
-              <div className="max-w-2xl">
-                <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b9aff]">
-                  Prochaine étape
-                </p>
-                <h2 className="text-[36px] font-semibold leading-[1.04] tracking-[-0.04em] md:text-[56px]">
-                  Vous connaissez les frais.
-                  <br />
-                  Il reste à envoyer.
-                </h2>
-                <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-400">
-                  Simulez votre transfert en 5 secondes, ouvrez un compte
-                  gratuitement, et payez uniquement quand vous transférez.
-                </p>
-              </div>
+            <div className="relative mx-auto max-w-3xl text-center">
+              <p className="mb-5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b9aff]">
+                Prochaine étape
+              </p>
+              <h2 className="text-[36px] font-semibold leading-[1.04] tracking-[-0.04em] md:text-[56px]">
+                Vous connaissez les frais.
+                <br />
+                Il reste à envoyer.
+              </h2>
+              <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-zinc-400">
+                Simulez votre transfert en 5 secondes, ouvrez un compte
+                gratuitement, et payez uniquement quand vous transférez.
+              </p>
 
-              <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
+              <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link href="/register">
                   <Button size="lg" className="group rounded-xl">
                     Créer mon compte
@@ -827,6 +810,44 @@ export default function PricingPage() {
             </div>
           </motion.div>
         </section>
+
+        {/* ===== FOOTER (placeholder homepage — à swap quand tu fournis ton code) ===== */}
+        <footer className="border-t border-border bg-surface-1/50 py-14">
+          <div className="container mx-auto flex max-w-screen-2xl flex-col justify-between gap-8 px-6 md:flex-row md:items-center">
+            <div>
+              <Link
+                href="/"
+                className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
+                  BENELYO
+                </span>
+                <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
+              </Link>
+              <p className="mt-2 text-[13px] text-muted">
+                Corridor France — Bénin · Paiement par carte, livraison Mobile
+                Money.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-6 text-[13px] text-muted">
+              <Link href="/#features" className="hover:text-foreground">
+                Simulateur
+              </Link>
+              <Link href="/pricing" className="hover:text-foreground">
+                Tarifs
+              </Link>
+              <Link href="/#how" className="hover:text-foreground">
+                Étapes
+              </Link>
+              <Link href="/login" className="hover:text-foreground">
+                Connexion
+              </Link>
+              <Link href="/register" className="hover:text-foreground">
+                Ouvrir un compte
+              </Link>
+            </div>
+          </div>
+        </footer>
       </main>
     </MotionConfig>
   );

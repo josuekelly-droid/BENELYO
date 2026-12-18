@@ -31,6 +31,20 @@ const NAV = [
   { href: '/dashboard/settings', label: 'Paramètres', icon: Settings },
 ];
 
+function BrandLogo() {
+  return (
+    <Link
+      href="/"
+      className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
+        BENELYO
+      </span>
+      <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
+    </Link>
+  );
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -122,6 +136,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}
       </div>
       <button
+        type="button"
         onClick={handleLogout}
         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-muted hover:bg-surface-1 hover:text-foreground transition-colors"
       >
@@ -136,29 +151,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* ===== Header mobile (minimaliste) ===== */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-lg lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
-          <Link href="/" className="text-[14px] font-bold tracking-[0.08em]">
-            BENELYO
-          </Link>
-          {user.kycStatus !== 'APPROVED' ? (
-            <Link
-              href="/kyc"
-              className="rounded-full bg-warning/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-warning"
+          <BrandLogo />
+          <div className="flex items-center gap-2.5">
+            {user.kycStatus !== 'APPROVED' ? (
+              <Link
+                href="/kyc"
+                className="rounded-full bg-warning/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-warning"
+              >
+                KYC requis
+              </Link>
+            ) : (
+              <span className="text-[12px] text-muted">{user.firstName}</span>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Se déconnecter"
+              title="Se déconnecter"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-1 text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              KYC requis
-            </Link>
-          ) : (
-            <span className="text-[12px] text-muted">{user.firstName}</span>
-          )}
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </header>
 
       <div className="flex">
-        {/* ===== Sidebar desktop (inchangée) ===== */}
+        {/* ===== Sidebar desktop ===== */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:h-screen lg:sticky lg:top-0">
           <div className="flex h-16 items-center px-6 border-b border-border">
-            <Link href="/" className="text-[15px] font-bold tracking-[0.08em]">
-              BENELYO
-            </Link>
+            <BrandLogo />
           </div>
 
           <NavContent />

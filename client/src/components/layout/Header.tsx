@@ -3,10 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X, LogOut, Shield } from 'lucide-react';
 import { buttonVariants } from '../ui/Button';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { api } from '@/lib/api';
+
+// ✅ Rôles considérés comme admin
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'];
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -15,18 +18,15 @@ export function Header() {
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
 
-  // ✅ Taux dynamique
   const rate = settings?.exchangeRate ?? 650;
   const formatRate = rate.toLocaleString('fr-FR');
 
-  // ✅ Vérification de la session au chargement
   useEffect(() => {
     api.get('/auth/me')
       .then((res) => setUser(res.data.data))
       .catch(() => setUser(null));
   }, []);
 
-  // Scroll listener
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -34,7 +34,6 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Escape + body scroll lock
   useEffect(() => {
     if (!mobileOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -55,6 +54,8 @@ export function Header() {
     await api.post('/auth/logout').catch(() => {});
     window.location.href = '/login';
   };
+
+  const isAdmin = user ? ADMIN_ROLES.includes(user.role) : false;
 
   return (
     <header
@@ -122,6 +123,16 @@ export function Header() {
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
+              {/* ✅ Badge Admin (visible uniquement pour les admins) */}
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20"
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  Admin
+                </Link>
+              )}
               <Link
                 href="/dashboard"
                 className="text-[13px] font-medium text-foreground hover:text-accent transition-colors"
@@ -219,10 +230,24 @@ export function Header() {
                 <div className="mt-3 flex flex-col gap-2.5 border-t border-border pt-4">
                   {user ? (
                     <>
+                      {/* ✅ Badge Admin mobile */}
+                      {isAdmin && (
+                        <Link
+                          href="/admin"
+                          onClick={closeMobile}
+                          className={buttonVariants({ className: 'w-full' })}
+                        >
+                          <Shield className="h-4 w-4 mr-2" />
+                          Espace admin
+                        </Link>
+                      )}
                       <Link
                         href="/dashboard"
                         onClick={closeMobile}
-                        className={buttonVariants({ variant: 'secondary', className: 'w-full' })}
+                        className={buttonVariants({
+                          variant: isAdmin ? 'ghost' : 'secondary',
+                          className: 'w-full',
+                        })}
                       >
                         Mon tableau de bord
                       </Link>

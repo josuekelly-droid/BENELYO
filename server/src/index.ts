@@ -13,6 +13,7 @@ import webhookRoutes from './routes/webhook.routes';
 import settingsRoutes from './routes/settings.routes';
 import kycRoutes from './routes/kyc.routes';
 import dashboardRoutes from './routes/dashboard.routes';
+import adminRoutes from './routes/admin.routes';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -92,6 +93,7 @@ app.use('/api/webhooks', webhookRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/kyc', kycRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/admin', adminRoutes);
 
 // --- Gestion d'erreurs globale (TOUJOURS en dernier) ---
 app.use(errorHandler);

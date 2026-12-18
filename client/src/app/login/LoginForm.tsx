@@ -12,6 +12,9 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+// ✅ Rôles considérés comme "admin" (accès /admin)
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'];
+
 const fmtPct = (v: number) => {
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? r.toString() : r.toFixed(1).replace('.', ',');
@@ -43,7 +46,7 @@ export function LoginForm() {
   const commissionPct =
     commissionRate !== undefined ? fmtPct(commissionRate * 100) : undefined;
 
-  // ===== Calcul Modèle B exact (identique à Home / TransferReceipt / Pricing) =====
+  // ===== Calcul Modèle B exact =====
   const exampleReceived = (() => {
     if (
       minAmount === undefined ||
@@ -66,16 +69,33 @@ export function LoginForm() {
 
     try {
       const { data } = await api.post('/auth/login', { email, password, rememberMe });
-      const kycStatus = data.data.kycStatus;
+      const role: string = data.data.role;
+      const kycStatus: string = data.data.kycStatus;
+      const isAdmin = ADMIN_ROLES.includes(role);
       const from = searchParams.get('from');
 
+      // ✅ 1. "from" est prioritaire (avec garde-fou côté rôle)
       if (from) {
-        router.push(from);
-      } else if (kycStatus !== 'APPROVED') {
+        if (from.startsWith('/admin') && !isAdmin) {
+          // Un user normal ne doit pas atterrir sur /admin
+          router.push('/dashboard');
+        } else {
+          router.push(from);
+        }
+      }
+      // ✅ 2. Admin → toujours vers /admin
+      else if (isAdmin) {
+        router.push('/admin');
+      }
+      // ✅ 3. User non KYC-validé → /kyc
+      else if (kycStatus !== 'APPROVED') {
         router.push('/kyc');
-      } else {
+      }
+      // ✅ 4. User validé → /dashboard
+      else {
         router.push('/dashboard');
       }
+
       router.refresh();
     } catch (err: unknown) {
       const message =

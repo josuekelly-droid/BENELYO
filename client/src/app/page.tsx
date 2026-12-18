@@ -320,14 +320,14 @@ export default function Home() {
                 className="mt-8 flex flex-col gap-3 sm:flex-row"
               >
                 <Link
-                  href="/register"
+                  href="/dashboard"
                   className={buttonVariants({ size: 'lg', className: 'group min-w-48 rounded-xl' })}
                 >
                   Ouvrir un transfert
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
                 <Link
-                  href="/login"
+                  href="/dashboard"
                   className={buttonVariants({ variant: 'secondary', size: 'lg', className: 'rounded-xl' })}
                 >
                   Voir mes transferts

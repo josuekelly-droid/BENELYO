@@ -87,7 +87,7 @@ export function Simulator() {
   const amountXof = simulation?.amountXof;
   const exchangeRate = simulation?.exchangeRate ?? settings.exchangeRate;
 
-  const registerHref = `/register?total=${parsedAmount}&operator=${operator.replace(' ', '_')}`;
+  const dashboardHref = `/dashboard?total=${parsedAmount}&operator=${operator.replace(' ', '_')}`;
 
   const presets = Array.from(
     new Set([Math.ceil(minTotal), 100, 250, 500])
@@ -241,7 +241,7 @@ export function Simulator() {
       {/* CTA */}
       {canSubmit ? (
         <Link
-          href={registerHref}
+          href={dashboardHref}
           className={buttonVariants({ size: 'lg', className: 'w-full rounded-xl' })}
         >
           Payer {fmtEur(totalAmountEur)} € vers {operator}

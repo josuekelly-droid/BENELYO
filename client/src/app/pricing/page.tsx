@@ -274,8 +274,8 @@ export default function PricingPage() {
                 {...fadeUp(0)}
                 className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-surface-1 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                Grille tarifaire · En direct
+                {/* <span className="h-1.5 w-1.5 rounded-full bg-accent" /> */}
+               Nos Grilles Tarifaires
               </motion.div>
 
               <motion.h1

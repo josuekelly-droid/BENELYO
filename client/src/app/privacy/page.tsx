@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { LegalLayout } from '@/components/layout/LegalLayout';
 
 export default function PrivacyPage() {
@@ -6,15 +7,12 @@ export default function PrivacyPage() {
       id: 'responsable',
       title: 'Responsable du traitement',
       content: (
-        <>
-          <p>
-            Le responsable du traitement des données personnelles est{' '}
-            <strong>Corie Marie Hélène Berclaz</strong>, dont le siège
-            social est situé à <strong>PARIS</strong>. Contact
-            DPO :{' '}
-            <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>.
-          </p>
-        </>
+        <p>
+          Le responsable du traitement des données personnelles est{' '}
+          <strong>Corie Marie Hélène Berclaz</strong>, dont le siège social est
+          situé à <strong>PARIS</strong>. Contact DPO :{' '}
+          <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>.
+        </p>
       ),
     },
     {
@@ -68,7 +66,8 @@ export default function PrivacyPage() {
           <ul>
             <li>
               <strong>L&apos;exécution du contrat</strong> (gestion du compte et
-              des transferts)
+              des transferts, régie par les{' '}
+              <Link href="/terms">Conditions générales d&apos;utilisation</Link>)
             </li>
             <li>
               <strong>L&apos;obligation légale</strong> (KYC, LCB-FT, conservation
@@ -90,25 +89,23 @@ export default function PrivacyPage() {
       id: 'duree',
       title: 'Durée de conservation',
       content: (
-        <>
-          <ul>
-            <li>
-              <strong>Données KYC :</strong> 5 ans après la fin de la relation
-              contractuelle (obligation LCB-FT)
-            </li>
-            <li>
-              <strong>Données transactionnelles :</strong> 10 ans (obligation
-              comptable)
-            </li>
-            <li>
-              <strong>Logs techniques :</strong> 12 mois
-            </li>
-            <li>
-              <strong>Compte inactif :</strong> suppression après 3 ans
-              d&apos;inactivité
-            </li>
-          </ul>
-        </>
+        <ul>
+          <li>
+            <strong>Données KYC :</strong> 5 ans après la fin de la relation
+            contractuelle (obligation LCB-FT)
+          </li>
+          <li>
+            <strong>Données transactionnelles :</strong> 10 ans (obligation
+            comptable)
+          </li>
+          <li>
+            <strong>Logs techniques :</strong> 12 mois
+          </li>
+          <li>
+            <strong>Compte inactif :</strong> suppression après 3 ans
+            d&apos;inactivité
+          </li>
+        </ul>
       ),
     },
     {
@@ -119,7 +116,7 @@ export default function PrivacyPage() {
           <p>Vos données peuvent être transmises à :</p>
           <ul>
             <li>
-              <strong>FedaPay</strong> (partenaire de paiement) pour le
+              <strong>Visa/Mastercard</strong> (réseau de paiement) pour le
               traitement des transactions
             </li>
             <li>
@@ -141,14 +138,12 @@ export default function PrivacyPage() {
       id: 'transferts',
       title: 'Transferts hors UE',
       content: (
-        <>
-          <p>
-            L&apos;exécution des transferts implique la transmission de certaines
-            données (nom, téléphone du bénéficiaire) aux opérateurs Mobile Money
-            situés au Bénin. Ces transferts sont encadrés par des garanties
-            appropriées conformément au RGPD (article 46).
-          </p>
-        </>
+        <p>
+          L&apos;exécution des transferts implique la transmission de certaines
+          données (nom, téléphone du bénéficiaire) aux opérateurs Mobile Money
+          situés au Bénin. Ces transferts sont encadrés par des garanties
+          appropriées conformément au RGPD (article 46).
+        </p>
       ),
     },
     {
@@ -160,19 +155,23 @@ export default function PrivacyPage() {
           <ul>
             <li>Droit d&apos;accès à vos données</li>
             <li>Droit de rectification</li>
-            <li>Droit à l&apos;effacement (dans les limites des obligations légales)</li>
+            <li>
+              Droit à l&apos;effacement (dans les limites des obligations
+              légales)
+            </li>
             <li>Droit à la limitation du traitement</li>
             <li>Droit à la portabilité</li>
             <li>Droit d&apos;opposition</li>
           </ul>
           <p>
             Exercez ces droits à{' '}
-            <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>. Vous pouvez
-            également introduire une réclamation auprès de la{' '}
+            <a href="mailto:benelyo.sa@gmail.com">benelyo.sa@gmail.com</a>. Vous
+            pouvez également introduire une réclamation auprès de la{' '}
             <a
               href="https://www.cnil.fr"
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="CNIL (ouvre un nouvel onglet)"
             >
               CNIL
             </a>
@@ -185,27 +184,23 @@ export default function PrivacyPage() {
       id: 'securite',
       title: 'Sécurité',
       content: (
-        <>
-          <p>
-            BENELYO met en œuvre des mesures techniques et organisationnelles
-            pour protéger vos données : chiffrement TLS, hachage des mots de
-            passe (bcrypt), sessions révocables, journalisation des accès,
-            contrôle d&apos;accès par rôle.
-          </p>
-        </>
+        <p>
+          BENELYO met en œuvre des mesures techniques et organisationnelles pour
+          protéger vos données : chiffrement TLS, hachage des mots de passe
+          (bcrypt), sessions révocables, journalisation des accès, contrôle
+          d&apos;accès par rôle.
+        </p>
       ),
     },
     {
       id: 'cookies',
       title: 'Cookies',
       content: (
-        <>
-          <p>
-            BENELYO utilise uniquement des cookies strictement nécessaires au
-            fonctionnement du service (session d&apos;authentification). Aucun
-            cookie publicitaire ou de traçage tiers n&apos;est utilisé.
-          </p>
-        </>
+        <p>
+          BENELYO utilise uniquement des cookies strictement nécessaires au
+          fonctionnement du service (session d&apos;authentification). Aucun
+          cookie publicitaire ou de traçage tiers n&apos;est utilisé.
+        </p>
       ),
     },
   ];

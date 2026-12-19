@@ -87,7 +87,7 @@ export function TransferReceipt() {
       >
         {/* Ticker corridor — au-dessus du reçu */}
         <div className="mb-3 hidden items-center justify-between px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2 md:flex">
-          <span>France · origine</span>
+          <span>Europe · origine</span>
           <span className="flex items-center gap-2 text-accent">
             <span className="h-px w-8 bg-accent/50" />
             {rate !== undefined ? `${fmtXof(rate)} XOF/€` : isLoading ? '…' : '—'}
@@ -301,42 +301,6 @@ export function TransferReceipt() {
             <span>3D Secure</span>
           </div>
         </div>
-
-        {/* Annotation manuscrite */}
-        <motion.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: -10, y: 6 }}
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          transition={{
-            delay: prefersReducedMotion ? 0 : 0.55,
-            duration: prefersReducedMotion ? 0 : 0.45,
-            ease: EASE_EDITORIAL,
-          }}
-          className="pointer-events-none absolute -bottom-2 left-[-42px] hidden -rotate-[5deg] text-[#c8382f] md:block"
-        >
-          <div className="font-serif text-[16px] italic">taux verrouillé</div>
-          <svg
-            width="92"
-            height="10"
-            viewBox="0 0 92 10"
-            fill="none"
-            className="-mt-0.5"
-            aria-hidden="true"
-          >
-            <motion.path
-              d="M2 7C26 2 58 2 90 6"
-              stroke="currentColor"
-              strokeWidth="1.35"
-              strokeLinecap="round"
-              initial={{ pathLength: prefersReducedMotion ? 1 : 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{
-                delay: prefersReducedMotion ? 0 : 0.65,
-                duration: prefersReducedMotion ? 0 : 0.45,
-                ease: EASE_EDITORIAL,
-              }}
-            />
-          </svg>
-        </motion.div>
       </motion.div>
 
       {/* Notification MTN flottante */}

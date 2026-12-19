@@ -12,23 +12,39 @@ const fmtPct = (v: number) => {
 const fmtEur = (n: number) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-const fmtXof = (n: number) => Math.round(n).toLocaleString('fr-FR');
+const fmtRate = (n: number) =>
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+type TermsSettings = {
+  exchangeRate: number;
+  commissionRate: number;
+  cardFeeRate: number;
+  minAmount: number;
+  maxAmount: number;
+};
+
+function hasValidSettings(s: unknown): s is TermsSettings {
+  if (!s || typeof s !== 'object') return false;
+  const obj = s as Record<string, unknown>;
+  return (
+    typeof obj.exchangeRate === 'number' &&
+    typeof obj.commissionRate === 'number' &&
+    typeof obj.cardFeeRate === 'number' &&
+    typeof obj.minAmount === 'number' &&
+    typeof obj.maxAmount === 'number' &&
+    Number.isFinite(obj.exchangeRate) &&
+    Number.isFinite(obj.commissionRate) &&
+    Number.isFinite(obj.cardFeeRate) &&
+    Number.isFinite(obj.minAmount) &&
+    Number.isFinite(obj.maxAmount) &&
+    obj.minAmount > 0 &&
+    obj.maxAmount >= obj.minAmount
+  );
+}
 
 export default function TermsPage() {
-  const settings = usePublicSettings();
-
-  // ===== Valeurs 100 % issues de la base de données =====
-  const rate = settings?.exchangeRate;
-  const commissionPct =
-    settings?.commissionRate !== undefined
-      ? fmtPct(settings.commissionRate * 100)
-      : undefined;
-  const cardFeePct =
-    settings?.cardFeeRate !== undefined
-      ? fmtPct(settings.cardFeeRate * 100)
-      : undefined;
-  const minAmount = settings?.minAmount;
-  const maxAmount = settings?.maxAmount;
+  const rawSettings = usePublicSettings();
+  const settings = hasValidSettings(rawSettings) ? rawSettings : null;
 
   const sections = [
     {
@@ -38,10 +54,10 @@ export default function TermsPage() {
         <>
           <p>
             BENELYO est un service numérique permettant l&apos;envoi de fonds
-            depuis la France vers le Bénin.
+            depuis l'Europe vers le Bénin.
           </p>
           <p>
-            Le corridor France → Bénin est le seul couvert par la présente
+            Le corridor Europe → Bénin est le seul couvert par la présente
             version du service. Toute autre destination est exclue.
           </p>
         </>
@@ -79,22 +95,24 @@ export default function TermsPage() {
         <>
           <p>
             Le montant saisi par l&apos;utilisateur correspond au total débité
-            sur sa carte bancaire. Il inclut les frais de carte bancaire de{' '}
-            <strong>{cardFeePct} %</strong> (coût du réseau Visa / Mastercard)
-            ainsi que les frais de service BENELYO de{' '}
-            <strong>{commissionPct} %</strong>, calculés sur le montant envoyé
-            avant conversion.
+            sur sa carte bancaire. Les frais de carte bancaire de{' '}
+            <strong>{fmtPct(settings.cardFeeRate * 100)} %</strong> (coût du
+            réseau Visa / Mastercard) sont d&apos;abord déduits pour déterminer
+            le montant envoyé, sur lequel sont ensuite appliqués les frais de
+            service BENELYO de{' '}
+            <strong>{fmtPct(settings.commissionRate * 100)} %</strong> avant
+            conversion.
           </p>
           <p>
             Le taux de change commercial en vigueur est de{' '}
-            <strong>{fmtXof(rate!)} XOF/€</strong> et est verrouillé au moment
-            de la validation du transfert. Ce taux est affiché avant paiement et
-            ne peut être modifié postérieurement.
+            <strong>{fmtRate(settings.exchangeRate)} XOF/€</strong> et est
+            verrouillé au moment de la validation du transfert. Ce taux est
+            affiché avant paiement et ne peut être modifié postérieurement.
           </p>
           <p>
             Montant minimum par transfert :{' '}
-            <strong>{fmtEur(minAmount!)} €</strong>. Montant maximum :{' '}
-            <strong>{fmtEur(maxAmount!)} €</strong>.
+            <strong>{fmtEur(settings.minAmount)} €</strong>. Montant maximum :{' '}
+            <strong>{fmtEur(settings.maxAmount)} €</strong>.
           </p>
           <p>
             Le détail complet est consultable en temps réel sur la page{' '}

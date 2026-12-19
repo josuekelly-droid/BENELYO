@@ -249,7 +249,7 @@ export function LoginForm() {
           </div>
           <div className="relative max-w-md">
             <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b9aff]">
-              Corridor France — Bénin
+              Corridor Europe — Bénin
             </p>
             {minAmount !== undefined && exampleReceived !== undefined ? (
               <p className="text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] xl:text-[44px]">

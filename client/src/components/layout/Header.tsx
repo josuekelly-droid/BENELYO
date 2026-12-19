@@ -3,28 +3,44 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Menu, X, LogOut, Shield } from 'lucide-react';
+import { LogOut, Menu, Shield, X } from 'lucide-react';
 import { buttonVariants } from '../ui/Button';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { api } from '@/lib/api';
 
-// ✅ Rôles considérés comme admin
-const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'];
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'] as const;
+
+type HeaderUser = {
+  firstName: string;
+  role: string;
+};
+
+const fmtRate = (val: number) =>
+  val.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<{ firstName: string; role: string } | null>(null);
+  const [user, setUser] = useState<HeaderUser | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const settings = usePublicSettings();
 
-  const rate = settings?.exchangeRate ?? 650;
-  const formatRate = rate.toLocaleString('fr-FR');
+  const isLoadingRate = settings === null;
+  const rate = settings?.exchangeRate;
 
   useEffect(() => {
-    api.get('/auth/me')
-      .then((res) => setUser(res.data.data))
-      .catch(() => setUser(null));
+    let active = true;
+    api
+      .get('/auth/me')
+      .then((res) => {
+        if (active) setUser(res.data.data as HeaderUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -55,21 +71,23 @@ export function Header() {
     window.location.href = '/login';
   };
 
-  const isAdmin = user ? ADMIN_ROLES.includes(user.role) : false;
+  const isAdmin = user
+    ? ADMIN_ROLES.includes(user.role as (typeof ADMIN_ROLES)[number])
+    : false;
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full transition-colors duration-300 ${
+      className={`sticky top-0 z-50 w-full transition-all duration-300 ${
         scrolled || mobileOpen
-          ? 'glass border-b border-border'
+          ? 'border-b border-border/80 bg-background/75 backdrop-blur-xl saturate-150'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
-      <div className="container mx-auto flex h-[72px] max-w-screen-2xl items-center justify-between px-6">
+      <div className="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8 xl:px-10">
         {/* Logo */}
         <Link
           href="/"
-          className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="group flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <span className="text-[15px] font-bold tracking-[0.08em] text-foreground">
             BENELYO
@@ -77,57 +95,52 @@ export function Header() {
           <span className="h-2 w-2 rounded-[3px] border border-accent bg-accent/25 transition-transform duration-200 group-hover:rotate-45" />
         </Link>
 
-        {/* Ticker live */}
-        <div className="hidden items-center gap-3 rounded-full border border-border bg-surface-1/70 px-4 py-1.5 lg:flex">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-          </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-2">
-            Corridor
-          </span>
-          <span className="font-mono text-[11px] text-foreground">
-            FRANCE → BÉNIN
-          </span>
-          <span className="font-mono text-[11px] font-bold text-accent">
-            {formatRate} XOF/€
-          </span>
-        </div>
-
-        {/* Nav desktop */}
+        {/* Nav desktop centrée */}
         <nav
           aria-label="Navigation principale"
-          className="hidden items-center gap-7 text-[13px] md:flex"
+          className="hidden items-center gap-1 text-[13px] font-medium md:flex"
         >
           <Link
             href="/#features"
-            className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            Fonctionnalités
+            Simulateur
           </Link>
           <Link
             href="/#how"
-            className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Comment ça marche
           </Link>
           <Link
             href="/pricing"
-            className="rounded-lg px-1.5 py-1 text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Tarifs
           </Link>
         </nav>
 
-        {/* CTA desktop */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Ticker live (lg+) */}
+        <div className="hidden items-center gap-2.5 rounded-full border border-border bg-surface-1/80 px-3.5 py-1.5 xl:flex">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+          <span className="font-mono text-[11px] text-muted">EU → BJ</span>
+          {rate !== undefined ? (
+            <span className="font-mono text-[11px] font-bold tabular-nums text-accent">
+              {fmtRate(rate)} XOF/€
+            </span>
+          ) : isLoadingRate ? (
+            <span className="inline-block h-3.5 w-16 animate-pulse rounded bg-surface-3" />
+          ) : null}
+        </div>
+
+        {/* Actions desktop */}
+        <div className="hidden shrink-0 items-center gap-2.5 md:flex">
           {user ? (
             <>
-              {/* ✅ Badge Admin (visible uniquement pour les admins) */}
               {isAdmin && (
                 <Link
                   href="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent/10 px-2.5 py-1.5 text-[12px] font-semibold text-accent transition-colors hover:bg-accent/15"
                 >
                   <Shield className="h-3.5 w-3.5" />
                   Admin
@@ -135,14 +148,19 @@ export function Header() {
               )}
               <Link
                 href="/dashboard"
-                className="text-[13px] font-medium text-foreground hover:text-accent transition-colors"
+                className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-1"
               >
                 {user.firstName}
               </Link>
               <button
+                type="button"
                 onClick={handleLogout}
                 aria-label="Se déconnecter"
-                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-2' })}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'px-2 text-muted hover:text-foreground',
+                })}
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -151,28 +169,41 @@ export function Header() {
             <>
               <Link
                 href="/login"
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 px-3.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
               >
                 Connexion
               </Link>
-              <Link href="/register" className={buttonVariants({ size: 'sm' })}>
+              <Link
+                href="/register"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              >
                 Commencer
               </Link>
             </>
           )}
         </div>
 
-        {/* Burger mobile */}
-        <button
-          type="button"
-          aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-navigation"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border/70 bg-surface-1/60 text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        {/* Actions mobile (CTA compact + burger) */}
+        <div className="flex items-center gap-2 md:hidden">
+          {!user && (
+            <Link
+              href="/register"
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-accent px-3.5 text-[12px] font-medium text-white transition-colors hover:bg-accent/90"
+            >
+              Commencer
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background/90 text-foreground transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {mobileOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
+          </button>
+        </div>
       </div>
 
       {/* Menu mobile + backdrop */}
@@ -184,9 +215,9 @@ export function Header() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
               onClick={closeMobile}
-              className="fixed inset-0 top-[72px] z-40 bg-background/40 backdrop-blur-sm md:hidden"
+              className="fixed inset-0 top-[68px] z-40 bg-foreground/25 backdrop-blur-[2px] md:hidden"
               aria-hidden="true"
             />
 
@@ -197,47 +228,64 @@ export function Header() {
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{
-                duration: prefersReducedMotion ? 0 : 0.2,
+                duration: prefersReducedMotion ? 0 : 0.22,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="glass relative z-50 border-t border-border md:hidden"
+              className="relative z-50 border-t border-border bg-background/95 backdrop-blur-xl md:hidden"
             >
               <nav
                 aria-label="Navigation mobile"
-                className="container mx-auto flex flex-col gap-2 px-6 py-5"
+                className="mx-auto flex flex-col px-5 py-5 sm:px-6"
               >
-                <Link
-                  href="/#features"
-                  onClick={closeMobile}
-                  className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-                >
-                  Fonctionnalités
-                </Link>
-                <Link
-                  href="/#how"
-                  onClick={closeMobile}
-                  className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-                >
-                  Comment ça marche
-                </Link>
-                <Link
-                  href="/pricing"
-                  onClick={closeMobile}
-                  className="rounded-xl px-3 py-2.5 text-[15px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-                >
-                  Tarifs
-                </Link>
-                <div className="mt-3 flex flex-col gap-2.5 border-t border-border pt-4">
+                {/* Taux live sur mobile */}
+                <div className="mb-4 flex items-center justify-between rounded-xl border border-border bg-surface-1 px-3.5 py-2.5">
+                  <span className="inline-flex items-center gap-2 font-mono text-[11px] text-muted">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                    EUROPE → BÉNIN
+                  </span>
+                  {rate !== undefined ? (
+                    <span className="font-mono text-[12px] font-bold tabular-nums text-accent">
+                      {fmtRate(rate)} XOF/€
+                    </span>
+                  ) : isLoadingRate ? (
+                    <span className="inline-block h-3.5 w-16 animate-pulse rounded bg-surface-3" />
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col divide-y divide-border/70">
+                  <Link
+                    href="/#features"
+                    onClick={closeMobile}
+                    className="py-3.5 text-[15px] font-medium text-foreground transition-colors hover:text-accent"
+                  >
+                    Simulateur
+                  </Link>
+                  <Link
+                    href="/#how"
+                    onClick={closeMobile}
+                    className="py-3.5 text-[15px] font-medium text-foreground transition-colors hover:text-accent"
+                  >
+                    Comment ça marche
+                  </Link>
+                  <Link
+                    href="/pricing"
+                    onClick={closeMobile}
+                    className="py-3.5 text-[15px] font-medium text-foreground transition-colors hover:text-accent"
+                  >
+                    Tarifs
+                  </Link>
+                </div>
+
+                <div className="mt-5 flex flex-col gap-2.5">
                   {user ? (
                     <>
-                      {/* ✅ Badge Admin mobile */}
                       {isAdmin && (
                         <Link
                           href="/admin"
                           onClick={closeMobile}
-                          className={buttonVariants({ className: 'w-full' })}
+                          className={buttonVariants({ className: 'w-full rounded-xl' })}
                         >
-                          <Shield className="h-4 w-4 mr-2" />
+                          <Shield className="mr-2 h-4 w-4" />
                           Espace admin
                         </Link>
                       )}
@@ -245,18 +293,22 @@ export function Header() {
                         href="/dashboard"
                         onClick={closeMobile}
                         className={buttonVariants({
-                          variant: isAdmin ? 'ghost' : 'secondary',
-                          className: 'w-full',
+                          variant: isAdmin ? 'secondary' : 'primary',
+                          className: 'w-full rounded-xl',
                         })}
                       >
                         Mon tableau de bord
                       </Link>
                       <button
+                        type="button"
                         onClick={() => {
                           closeMobile();
                           handleLogout();
                         }}
-                        className={buttonVariants({ variant: 'ghost', className: 'w-full' })}
+                        className={buttonVariants({
+                          variant: 'ghost',
+                          className: 'w-full rounded-xl',
+                        })}
                       >
                         Se déconnecter
                       </button>
@@ -266,14 +318,14 @@ export function Header() {
                       <Link
                         href="/login"
                         onClick={closeMobile}
-                        className={buttonVariants({ variant: 'secondary', className: 'w-full' })}
+                        className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-accent/25 bg-accent/10 px-4 text-[14px] font-medium text-accent transition-colors hover:bg-accent/15"
                       >
                         Connexion
                       </Link>
                       <Link
                         href="/register"
                         onClick={closeMobile}
-                        className={buttonVariants({ className: 'w-full' })}
+                        className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-[14px] font-medium text-white transition-colors hover:bg-accent/90"
                       >
                         Commencer
                       </Link>

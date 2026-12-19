@@ -783,10 +783,10 @@ export default function Home() {
                   instantanée sur MTN MoMo et Moov Money.
                 </p>
                 <a
-                  href="mailto:benelyo@gmail.com"
+                  href="mailto:benelyo.sa@gmail.com"
                   className="mt-4 inline-block font-mono text-[12px] text-zinc-300 transition-colors hover:text-white"
                 >
-                  benelyo@gmail.com
+                  benelyo.sa@gmail.com
                 </a>
               </div>
 

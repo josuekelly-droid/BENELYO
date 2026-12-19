@@ -214,6 +214,17 @@ export default function AdminDashboard() {
     },
   ];
 
+  const recentTransactions = [...stats.recentTransactions]
+    .sort((a, b) => {
+      if (!a.createdAt || !b.createdAt) return 0;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    })
+    .slice(0, 5);
+
+  const recentUsers = [...stats.recentUsers]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5);
+
   const hasAlerts = stats.transactions.failed > 0 || stats.users.pendingKyc > 0;
 
   return (
@@ -351,12 +362,12 @@ export default function AdminDashboard() {
               </div>
 
               <div className="divide-y divide-border">
-                {stats.recentTransactions.length === 0 ? (
+                {recentTransactions.length === 0 ? (
                   <div className="px-5 py-10 text-center text-[13px] text-muted">
                     Aucune transaction récente.
                   </div>
                 ) : (
-                  stats.recentTransactions.map((tx) => {
+                  recentTransactions.map((tx) => {
                     const statusMeta = STATUS_META[tx.status] ?? {
                       label: tx.status,
                       className: 'bg-surface-2 text-muted',
@@ -409,12 +420,12 @@ export default function AdminDashboard() {
               </div>
 
               <div className="divide-y divide-border">
-                {stats.recentUsers.length === 0 ? (
+                {recentUsers.length === 0 ? (
                   <div className="px-5 py-10 text-center text-[13px] text-muted">
                     Aucun utilisateur récent.
                   </div>
                 ) : (
-                  stats.recentUsers.map((u) => {
+                  recentUsers.map((u) => {
                     const initials =
                       `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase() ||
                       'U';

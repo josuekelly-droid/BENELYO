@@ -50,6 +50,16 @@ const fmtXof = (n?: string | number | null) => {
   return Number.isFinite(val) ? Math.round(val).toLocaleString('fr-FR') : '0';
 };
 
+const fmtRate = (n?: string | number | null) => {
+  const val = Number(n);
+  return Number.isFinite(val)
+    ? val.toLocaleString('fr-FR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      })
+    : '—';
+};
+
 export default function TransferPage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
@@ -107,8 +117,8 @@ export default function TransferPage() {
         Number.isFinite(numAmount) && numAmount > 0 && numAmount < minTotal
           ? `Minimum ${fmtEur(minTotal)} € au total`
           : Number.isFinite(numAmount) && numAmount > maxTotal
-          ? `Maximum ${fmtEur(maxTotal)} € au total`
-          : null
+            ? `Maximum ${fmtEur(maxTotal)} € au total`
+            : null
       );
       return;
     }
@@ -341,7 +351,7 @@ export default function TransferPage() {
                           <div className="flex justify-between">
                             <span className="text-muted">Taux appliqué</span>
                             <span className="font-mono font-medium tabular-nums">
-                              {fmtXof(exchangeRate)} XOF/€
+                              {fmtRate(exchangeRate)} XOF/€
                             </span>
                           </div>
                         </div>
@@ -438,9 +448,23 @@ export default function TransferPage() {
                   </div>
 
                   <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
+                    <div className="flex justify-between bg-accent/[0.06] p-4">
+                      <span className="text-[14px] font-semibold text-foreground">Total à payer</span>
+                      <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">
+                        {fmtEur(totalAmountEur)} €
+                      </span>
+                    </div>
+                    <div className="flex justify-between bg-surface-1/50 p-4">
+                      <span className="text-[13px] text-muted">
+                        Frais carte bancaire · {fmtPct(cardFeePct)} %
+                      </span>
+                      <span className="font-mono text-[14px] font-medium tabular-nums text-muted">
+                        − {fmtEur(cardFeeEur)} €
+                      </span>
+                    </div>
                     <div className="flex justify-between p-4">
-                      <span className="text-[13px] text-muted">Montant envoyé</span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">
+                      <span className="text-[13px] font-semibold text-foreground">Montant envoyé</span>
+                      <span className="font-mono text-[14px] font-bold tabular-nums text-foreground">
                         {fmtEur(amountEur)} €
                       </span>
                     </div>
@@ -461,25 +485,9 @@ export default function TransferPage() {
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Taux appliqué</span>
                       <span className="font-mono text-[14px] font-medium tabular-nums">
-                        {fmtXof(exchangeRate)} XOF/€
+                        {fmtRate(exchangeRate)} XOF/€
                       </span>
                     </div>
-
-                    <div className="flex justify-between bg-surface-1/50 p-4">
-                      <span className="text-[13px] text-muted">
-                        Frais carte bancaire · {fmtPct(cardFeePct)} %
-                      </span>
-                      <span className="font-mono text-[14px] font-medium tabular-nums">
-                        + {fmtEur(cardFeeEur)} €
-                      </span>
-                    </div>
-                    <div className="flex justify-between bg-accent/[0.06] p-4">
-                      <span className="text-[14px] font-semibold text-foreground">Total à payer</span>
-                      <span className="font-mono text-[18px] font-bold tabular-nums text-foreground">
-                        {fmtEur(totalAmountEur)} €
-                      </span>
-                    </div>
-
                     <div className="flex justify-between p-4">
                       <span className="text-[13px] text-muted">Opérateur</span>
                       <span className="text-[14px] font-medium">

@@ -4,26 +4,33 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
-  LayoutDashboard,
-  Users,
-  ArrowLeftRight,
-  ShieldCheck,
-  Settings,
-  LogOut,
-  Loader2,
   ArrowLeft,
+  ArrowLeftRight,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Settings,
+  ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-type User = {
+type AdminUser = {
   firstName: string;
   lastName: string;
   email: string;
   role: string;
 };
 
-const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'];
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN', 'FINANCIAL_MANAGER', 'SUPPORT'] as const;
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Administrateur',
+  SUPER_ADMIN: 'Super admin',
+  FINANCIAL_MANAGER: 'Responsable finance',
+  SUPPORT: 'Support',
+};
 
 const NAV = [
   { href: '/admin', label: 'Vue globale', icon: LayoutDashboard },
@@ -31,7 +38,7 @@ const NAV = [
   { href: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { href: '/admin/kyc', label: 'KYC', icon: ShieldCheck },
   { href: '/admin/settings', label: 'Paramètres', icon: Settings },
-];
+] as const;
 
 function BrandLogo() {
   return (
@@ -47,43 +54,9 @@ function BrandLogo() {
   );
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api
-      .get('/auth/me')
-      .then((res) => {
-        if (!ADMIN_ROLES.includes(res.data.data.role)) {
-          router.push('/dashboard');
-          return;
-        }
-        setUser(res.data.data);
-      })
-      .catch(() => router.push('/login?from=/admin'))
-      .finally(() => setLoading(false));
-  }, [router]);
-
-  const handleLogout = async () => {
-    await api.post('/auth/logout').catch(() => {});
-    window.location.href = '/login';
-  };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-accent" />
-      </div>
-    );
-  }
-
-  if (!user) return null;
-
-  const NavContent = () => (
-    <nav className="flex-1 space-y-1 px-3 py-6">
+function SidebarNav({ pathname }: { pathname: string }) {
+  return (
+    <nav aria-label="Navigation admin" className="flex-1 space-y-1 px-3 py-6">
       {NAV.map((item) => {
         const Icon = item.icon;
         const isActive =
@@ -93,67 +66,149 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link
             key={item.href}
             href={item.href}
+            aria-current={isActive ? 'page' : undefined}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] transition-colors',
+              'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] transition-colors',
               isActive
-                ? 'bg-accent/10 text-accent font-medium'
+                ? 'bg-accent/10 font-medium text-accent'
                 : 'text-muted hover:bg-surface-1 hover:text-foreground'
             )}
           >
-            <Icon className="h-4 w-4" />
-            {item.label}
+            <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={isActive ? 2.1 : 1.8} />
+            <span>{item.label}</span>
           </Link>
         );
       })}
 
-      <div className="!mt-6 border-t border-border pt-4">
-        <Link
-          href="/dashboard"
-          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] text-muted hover:bg-surface-1 hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Retour au site
-        </Link>
+      <div className="pt-6">
+        <div className="border-t border-border pt-4">
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] text-muted transition-colors hover:bg-surface-1 hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Retour au site</span>
+          </Link>
+        </div>
       </div>
     </nav>
   );
+}
 
-  const UserFooter = () => (
+function SidebarFooter({
+  user,
+  onLogout,
+}: {
+  user: AdminUser;
+  onLogout: () => void;
+}) {
+  const initials =
+    `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || 'A';
+
+  return (
     <div className="border-t border-border p-4">
-      <div className="mb-3">
-        <p className="text-[13px] font-medium text-foreground truncate">
-          {user.firstName} {user.lastName}
-        </p>
-        <p className="text-[11px] text-muted-2 truncate">{user.email}</p>
-        <p className="mt-1 text-[10px] uppercase tracking-wider text-accent font-medium">
-          {user.role.replace('_', ' ')}
-        </p>
+      <div className="mb-3 flex items-center gap-3 px-1">
+        <div
+          aria-hidden="true"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-[12px] font-semibold text-foreground"
+        >
+          {initials}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-semibold text-foreground">
+            {user.firstName} {user.lastName}
+          </p>
+          <p className="truncate text-[11px] text-muted-2">{user.email}</p>
+        </div>
       </div>
+
+      <div className="mb-3 px-1">
+        <span className="inline-flex items-center rounded-full bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent">
+          {ROLE_LABELS[user.role] ?? user.role.replaceAll('_', ' ')}
+        </span>
+      </div>
+
       <button
-        onClick={handleLogout}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-muted hover:bg-surface-1 hover:text-foreground transition-colors"
+        type="button"
+        onClick={onLogout}
+        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-surface-1 hover:text-foreground"
       >
-        <LogOut className="h-4 w-4" />
+        <LogOut className="h-4 w-4 shrink-0" />
         Se déconnecter
       </button>
     </div>
   );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/auth/me')
+      .then((res) => {
+        if (!active) return;
+        const me = res.data.data as AdminUser;
+        if (!ADMIN_ROLES.includes(me.role as (typeof ADMIN_ROLES)[number])) {
+          router.replace('/dashboard');
+          return;
+        }
+        setUser(me);
+      })
+      .catch(() => {
+        if (active) router.replace('/login?from=/admin');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleLogout = async () => {
+    await api.post('/auth/logout').catch(() => {});
+    window.location.href = '/login';
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background">
+        <Loader2 className="h-7 w-7 animate-spin text-accent" />
+        <p className="text-[13px] text-muted">Vérification des accès…</p>
+      </div>
+    );
+  }
+
+  if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen overflow-x-clip bg-surface-1/60">
       {/* Header mobile */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-lg lg:hidden">
-        <div className="flex h-14 items-center justify-between px-4">
+        <div className="flex h-14 items-center justify-between px-4 sm:px-6">
           <BrandLogo />
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent">
               Admin
             </span>
+            <Link
+              href="/dashboard"
+              aria-label="Retour au site"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface-1 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
             <button
               type="button"
               onClick={handleLogout}
               aria-label="Se déconnecter"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-1 text-muted hover:bg-surface-2 hover:text-foreground transition-colors"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface-1 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -163,29 +218,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       <div className="flex">
         {/* Sidebar desktop */}
-        <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:h-screen lg:sticky lg:top-0">
-          <div className="flex h-16 items-center justify-between px-6 border-b border-border">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-background lg:flex">
+          <div className="flex h-16 items-center justify-between border-b border-border px-6">
             <BrandLogo />
-            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-accent">
+            <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
               Admin
             </span>
           </div>
-          <NavContent />
-          <UserFooter />
+          <SidebarNav pathname={pathname} />
+          <SidebarFooter user={user} onLogout={handleLogout} />
         </aside>
 
-        {/* Content */}
-        <main className="flex-1 min-w-0 pb-20 lg:pb-0">
-          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+        {/* Contenu principal */}
+        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
+          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
         </main>
       </div>
 
       {/* Bottom nav mobile */}
       <nav
-        aria-label="Navigation admin"
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] lg:hidden"
+        aria-label="Navigation admin mobile"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
       >
-        <div className="flex h-16 items-center justify-around">
+        <div className="flex h-16 items-center justify-around px-1">
           {NAV.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -204,11 +259,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <span
                   className={cn(
-                    'flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200',
+                    'flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-200',
                     isActive && 'bg-accent/10'
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.2 : 1.8} />
+                  <Icon
+                    className="h-[18px] w-[18px]"
+                    strokeWidth={isActive ? 2.2 : 1.8}
+                  />
                 </span>
               </Link>
             );

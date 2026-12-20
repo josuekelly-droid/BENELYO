@@ -4,6 +4,12 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { getSettings } from '../services/settings.service';
+import {
+  sendAccountLockedEmail,
+  sendAccountUnlockedEmail,
+  sendRefundInitiatedEmail,
+  sendRefundCompletedEmail,
+} from '../lib/email';
 
 // ===== STATS GLOBALES =====
 export const getAdminStats = async (
@@ -266,10 +272,23 @@ export const toggleUserLock = async (
       data: lock
         ? { lockedUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), failedLoginAttempts: 0 }
         : { lockedUntil: null, failedLoginAttempts: 0 },
-      select: { id: true, email: true, lockedUntil: true },
+      // ✅ firstName ajouté pour l'email
+      select: { id: true, email: true, firstName: true, lockedUntil: true },
     });
 
     console.log(`[ADMIN] Compte ${lock ? 'verrouillé' : 'déverrouillé'}: ${userId} par ${req.user!.userId}`);
+
+    // ✅ Email de notification (non bloquant)
+    if (lock) {
+      sendAccountLockedEmail(user.email, user.firstName).catch((err) =>
+        console.error('[EMAIL ACCOUNT LOCKED]', err.message)
+      );
+    } else {
+      sendAccountUnlockedEmail(user.email, user.firstName).catch((err) =>
+        console.error('[EMAIL ACCOUNT UNLOCKED]', err.message)
+      );
+    }
+
     res.json({ success: true, data: user });
   } catch (err) {
     next(err);
@@ -475,6 +494,15 @@ export const refundTransaction = async (
 
     console.log(`[ADMIN REFUND] Tx ${tx.reference} → REFUND_IN_PROGRESS par ${req.user!.userId} — ${reason}`);
 
+    // ✅ Email "remboursement initié" (non bloquant)
+    sendRefundInitiatedEmail(
+      tx.user.email,
+      tx.user.firstName,
+      tx.reference,
+      tx.totalAmountEur.toString(),
+      reason
+    ).catch((err) => console.error('[EMAIL REFUND INIT]', err.message));
+
     // TODO : intégration CinetPay refund API quand disponible
     // Pour l'instant, le remboursement réel doit être effectué manuellement
     // depuis le dashboard CinetPay, puis l'admin passe la tx en REFUNDED.
@@ -494,7 +522,11 @@ export const markTransactionRefunded = async (
   try {
     const id = z.string().uuid().parse(req.params.id);
 
-    const tx = await prisma.transaction.findUnique({ where: { id } });
+    // ✅ include user pour récupérer email + firstName
+    const tx = await prisma.transaction.findUnique({
+      where: { id },
+      include: { user: true },
+    });
     if (!tx) throw new AppError('Transaction introuvable', 404);
 
     if (tx.status !== 'REFUND_IN_PROGRESS') {
@@ -510,6 +542,15 @@ export const markTransactionRefunded = async (
     });
 
     console.log(`[ADMIN REFUND] Tx ${tx.reference} → REFUNDED par ${req.user!.userId}`);
+
+    // ✅ Email "remboursement effectué" (non bloquant)
+    sendRefundCompletedEmail(
+      tx.user.email,
+      tx.user.firstName,
+      tx.reference,
+      tx.totalAmountEur.toString()
+    ).catch((err) => console.error('[EMAIL REFUND DONE]', err.message));
+
     res.json({ success: true, data: updated });
   } catch (err) {
     next(err);

@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import {
+  sendKycApprovedEmail,
+  sendKycRejectedEmail,
+} from '../lib/email';
 
 // Schéma de validation du formulaire KYC
 const kycProfileSchema = z.object({
@@ -159,7 +163,6 @@ export const approveKyc = async (
   next: NextFunction
 ) => {
   try {
-    // ✅ Validation du param d'URL (string au lieu de string | string[])
     const { userId } = userIdParamSchema.parse(req.params);
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -186,6 +189,12 @@ export const approveKyc = async (
     });
 
     console.log(`[KYC ADMIN] Approuvé: ${userId} par ${req.user!.userId}`);
+
+    // ✅ Email d'approbation (non bloquant)
+    sendKycApprovedEmail(user.email, user.firstName).catch((err) =>
+      console.error('[EMAIL KYC APPROVED]', err.message)
+    );
+
     res.json({ success: true, message: 'KYC approuvé' });
   } catch (err) {
     next(err);
@@ -199,7 +208,6 @@ export const rejectKyc = async (
   next: NextFunction
 ) => {
   try {
-    // ✅ Validation du param d'URL
     const { userId } = userIdParamSchema.parse(req.params);
 
     const { reason } = z
@@ -231,6 +239,12 @@ export const rejectKyc = async (
     });
 
     console.log(`[KYC ADMIN] Rejeté: ${userId} — ${reason}`);
+
+    // ✅ Email de rejet avec motif (non bloquant)
+    sendKycRejectedEmail(user.email, user.firstName, reason).catch((err) =>
+      console.error('[EMAIL KYC REJECTED]', err.message)
+    );
+
     res.json({ success: true, message: 'KYC rejeté' });
   } catch (err) {
     next(err);

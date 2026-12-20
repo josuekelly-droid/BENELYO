@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
-import { z } from 'zod';  // ✅ AJOUTÉ — manquait pour updateProfile/changePassword
+import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { hashPassword, comparePassword } from '../utils/password';
 import { signToken, storeSession, revokeSession } from '../utils/jwt';
@@ -13,7 +13,12 @@ import {
   verifyEmailSchema,
 } from '../validators/auth.validator';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/email';
+import {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendWelcomeEmail,
+  sendAccountAutoLockedEmail,
+} from '../lib/email';
 import { redis } from '../lib/redis';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -108,7 +113,15 @@ export const login = async (
             : null,
         },
       });
+
       if (shouldLock) {
+        // ✅ Email d'alerte sécurité (non bloquant)
+        sendAccountAutoLockedEmail(
+          user.email,
+          user.firstName,
+          LOCK_DURATION_MINUTES
+        ).catch((err) => console.error('[EMAIL AUTO-LOCK]', err.message));
+
         throw new AppError(
           `Trop de tentatives. Compte verrouillé ${LOCK_DURATION_MINUTES} min.`,
           423
@@ -125,6 +138,7 @@ export const login = async (
     }
 
     if (!user.isVerified) {
+      // Renvoie un nouvel email de vérification
       const verifyToken = crypto.randomBytes(32).toString('hex');
       await prisma.user.update({
         where: { id: user.id },
@@ -240,6 +254,11 @@ export const verifyEmail = async (
       },
     });
 
+    // ✅ Email de bienvenue (non bloquant)
+    sendWelcomeEmail(user.email, user.firstName).catch((err) =>
+      console.error('[EMAIL WELCOME]', err.message)
+    );
+
     res.json({
       success: true,
       message: 'Email vérifié. Vous pouvez vous connecter.',
@@ -259,6 +278,7 @@ export const forgotPassword = async (
     const { email } = forgotPasswordSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email } });
 
+    // Réponse identique même si l'email n'existe pas (anti-enumeration)
     if (!user) {
       return res.json({
         success: true,
@@ -402,7 +422,6 @@ export const changePassword = async (
     });
 
     // ✅ Révocation de toutes les sessions avec SCAN (non-bloquant)
-    // redis.keys() est à éviter en prod car il bloque Redis sur de gros volumes
     let cursor = '0';
     do {
       const result = await redis.scan(cursor, {

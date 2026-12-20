@@ -108,6 +108,7 @@ const processApprovedPayment = async (transactionRef: string) => {
   console.log(`[CINETPAY WEBHOOK] ✅ ${tx.id} → PAYMENT_CONFIRMED`);
 
   // Email "paiement reçu, décaissement en cours"
+  // Note : amountEur = montant envoyé (label "Montant envoyé" dans l'email) ✅
   sendTransferConfirmedEmail(
     tx.user.email,
     tx.user.firstName,
@@ -245,11 +246,13 @@ const processPayoutEvent = async (
     });
     console.log(`[CINETPAY PAYOUT WEBHOOK] ⚠️ ${tx.id} → FAILED`);
 
+    // ✅ FIX : le client a payé `totalAmountEur` (avec frais carte) — c'est
+    // ce montant qui doit être remboursé, pas le montant envoyé `amountEur`.
     sendTransferFailedEmail(
       tx.user.email,
       tx.user.firstName,
       tx.reference,
-      tx.amountEur.toString(),
+      tx.totalAmountEur.toString(),
       `Le bénéficiaire ${tx.beneficiary.firstName} ${tx.beneficiary.lastName} n'a pas pu recevoir les fonds (numéro invalide ou opérateur indisponible).`
     ).catch((err) => console.error('[EMAIL FAILED]', err.message));
   } else {

@@ -9,7 +9,7 @@ const SENDER_EMAIL = emailMatch ? emailMatch[1].trim() : rawFrom.trim();
 const SENDER_NAME = 'BENELYO';
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'support@benelyo.com';
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'benelyo.sa@gmail.com';
 const CURRENT_YEAR = new Date().getFullYear();
 
 if (!BREVO_API_KEY) {
@@ -292,7 +292,7 @@ const BASE_HTML = (preheader: string, content: string) => `<!DOCTYPE html>
                 <a href="${escapeHtml(FRONTEND_URL)}/privacy" style="color:#52525b;text-decoration:none;margin:0 8px;">Confidentialité</a>
               </div>
               <div style="color:#71717a;">
-                BENELYO &mdash; Transferts France &rarr; Bénin<br />
+                BENELYO &mdash; Transferts Europe &rarr; Bénin<br />
                 Une question ? Contactez <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}" style="color:#5266eb;text-decoration:none;">${escapeHtml(SUPPORT_EMAIL)}</a>.<br />
                 Cet email a été envoyé automatiquement. Merci de ne pas y répondre.<br />
                 &copy; ${CURRENT_YEAR} BENELYO. Tous droits réservés.
@@ -469,7 +469,7 @@ export const sendKycApprovedEmail = async (to: string, firstName: string) => {
         ${BADGE_HTML('Identité vérifiée', 'success')}
         ${TITLE_HTML(`Tout est prêt, ${safeName}`)}
         ${PARAGRAPH_HTML(
-          'Bonne nouvelle : votre dossier de vérification d’identité (KYC) a été validé par notre équipe. Les transferts France → Bénin sont désormais activés sur votre compte.'
+          'Bonne nouvelle : votre dossier de vérification d’identité (KYC) a été validé par notre équipe. Les transferts Europe → Bénin sont désormais activés sur votre compte.'
         )}
         ${CALLOUT_HTML(
           'Les frais exacts et le montant reçu en XOF sont toujours affichés et verrouillés avant votre paiement par carte.',
